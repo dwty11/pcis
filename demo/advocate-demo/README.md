@@ -17,10 +17,14 @@ verification note — a session log recording that the case returned no results 
 PCIS **did not** prove the ruling doesn't exist — an offline model can't, and the case
 citation could be real for all the model knows. What it did: a high-confidence claim with
 no source was **challenged against the record's own verification note**, its confidence
-**moved under challenge** (net 0.95 → mid-0.80s), and the challenge is now **surfaced for a human's review** — a live
-gardener pass writes it to the record. The claim did not "fail" and it did not flip —
-it moved, and the challenge sits beside it. The court says verification is the professional's duty; the
-demo makes that duty **structural**.
+**moved under challenge** (net 0.95 → mid-0.80s). The challenge is appended beside the
+original claim. The demo holds that new leaf in memory — its text is prefixed `COUNTER:` —
+and leaves the claim unmodified. Replay does not write to disk. A `pcis gardener` pass
+appends a counter on `precedent` and saves the tree, unless a check drops it, and a human
+can review the counter on the record. Counters on `identity`, `philosophy`, and `core` are
+staged for human review before commit; synapse suggestions are staged.
+The claim did not "fail" and it did not flip — it moved, and the challenge sits beside it.
+The court says verification is the professional's duty; the demo makes that duty **structural**.
 
 > "PCIS catches hallucinated citations" would be a lie. This is the true claim, and it is
 > the stronger one.
@@ -31,16 +35,16 @@ demo makes that duty **structural**.
 cd demo/advocate-demo
 
 ./run_demo.sh                 # default: replay a locked, recorded REAL gardener run
-./run_demo.sh --live          # run the shipped gardener fresh on your own local model
+./run_demo.sh --live          # call the shipped model and render the result in memory
 ./run_demo.sh --verify-self   # SHA-256 every script + fixture vs CANONICAL_FINGERPRINT.txt
 ```
 
 - **`--replay` (default)** needs nothing but Python stdlib and the shipped fixtures — no
   network, no model, no key, `<60s` on any machine. It replays a recorded real run and
   labels itself as a replay, with the model and timestamp on screen.
-- **`--live`** runs the shipped `core/gardener.py` — the same code, the same prompt, no leaf
-  id, no hint — against the same seeded tree on your own Ollama model. Counters vary run to
-  run; that's disclosed on screen.
+- **`--live`** calls the shipped gardener's model (`call_ollama`) with the shipped prompt —
+  no leaf id, no hint — parses the answer with the shipped parser, and renders the counter
+  in memory on the seeded tree. Counters vary run to run; that's disclosed on screen.
 
 **Everything runs on your machine. No knowledge leaves it.** The public gardener is Ollama/MLX
 only — there is no cloud *model* path in `core/gardener.py` — and replay needs no model at all.
@@ -59,8 +63,8 @@ to do — there is just no vendor API path built in.
 - **The quota is disclosed, not hidden.** The shipped prompt asks for 3–5 counters, so "it
   attacked something" is guaranteed. The demo shows **every** counter it raised, weak and
   wrong ones included, and which one bit. The claim is not "PCIS only attacks wrong beliefs" —
-  it's "challenges become part of the record, the biting one moves the belief, and a human
-  reviews."
+  it's "a challenge is appended beside the claim, the original is left unmodified,
+  and the biting one moves the net belief."
 - **The hit-rate is a measured number, not an adjective.** Across a 10-pass recording
   (`fixtures/hit_rate.json`, `qwen3.5:9b @ 6488c96`), the gardener landed a counter on the
   plant in **7 of 10** runs — the same number the first cut of this demo measured, reproduced

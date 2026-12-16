@@ -3,15 +3,16 @@
 replay.py — the Advocate Demo, sixty seconds, terminal-first.
 
 Default: replays a locked, recorded REAL gardener run (fixtures/canonical_run.json)
-with full provenance on screen. `--live` runs the shipped gardener fresh against the
-same seeded tree on your own local model.
+with full provenance on screen. `--live` calls the shipped gardener's model against the
+same seeded tree and renders the result in memory.
 
 What this demo honestly claims (load-bearing — do not soften):
   An unsupported, high-confidence claim was challenged against the record's OWN
-  verification note. Its confidence MOVED under challenge and the challenge is now
-  on the record, surfaced for human review. PCIS did not prove the ruling doesn't
-  exist, and the claim did not "fail" — it moved, and the record grew. The court
-  says verification is the professional's duty; the demo makes that duty structural.
+  verification note. Its net confidence MOVED under challenge. The counter is a new
+  leaf beside the claim, text prefixed COUNTER:, and the claim is not modified.
+  PCIS did not prove the ruling doesn't exist, and the claim did not "fail" — it
+  moved, and the record grew in memory. The court says verification is the
+  professional's duty; the demo makes that duty structural.
 """
 import json
 import os
@@ -210,8 +211,8 @@ def beat_close(landed=True):
     print("  Verification is the professional's duty. PCIS makes it STRUCTURAL.")
     print()
     if landed:
-        print("  The claim was not proven false, and it did not fail — its confidence")
-        print("  moved under challenge and the challenge is on the record for review.")
+        print("  The claim was not proven false, and it did not fail — the net")
+        print("  moved under challenge, and the counter is a new leaf beside the claim.")
     else:
         print("  Nothing moved this pass and nothing was recorded — the gardener raised")
         print("  no counter. --replay shows the locked run where it lands.")

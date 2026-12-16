@@ -35,11 +35,11 @@ cd pcis
 ./run_demo.sh                 # replay a locked, recorded real gardener run — zero deps, <60s
 ```
 
-The claim's confidence **moves under challenge** (its net drops from 0.95 into the mid-0.80s; it stays CONFIDENT), the counter is computed against the tree, and the move is surfaced for review. The demo is single-shot and does not write to disk — a live gardener pass writes the counter to the record. PCIS did not prove the ruling doesn't exist; what it makes structural is the verification a court calls a professional duty.
+The claim's confidence **moves under challenge** (its net drops from 0.95 into the mid-0.80s; it stays CONFIDENT), the counter is computed against the tree, and the original claim is left unmodified. Replay does not write to disk. A `pcis gardener` pass appends a counter on `precedent` and saves the tree, unless a check drops it, and a human can review the counter on the record. Counters on `identity`, `philosophy`, and `core` are staged for human review before commit; synapse suggestions are staged. PCIS did not prove the ruling doesn't exist; what it makes structural is the verification a court calls a professional duty.
 
 The verification note earns its place — though not the way a single number would suggest. Run the un-hinted gardener repeatedly and it targets the plant at about the same rate with the note or without it (**7/10 vs 6/10**): it is the lone 0.95 model-sourced claim, a structural outlier it attacks either way. What the note changes is the *content* of the challenge. Without the evidence in the record, the gardener can only hedge on doctrine — *"waiver isn't automatic; likely mis-cited."* With it, the same challenge becomes a specific, verified finding: *"resolves to no decision on file; fabricated."* One model (`qwen3.5:9b @ 6488c96`), one tree, one plant; rates vary by snapshot — an illustration, not a benchmark.
 
-`./run_demo.sh --live` runs the gardener fresh on your own local model; `--verify-self` SHA-256s every script and fixture against the canonical fingerprint. Everything runs on your machine — replay needs nothing but Python. See [`demo/advocate-demo/README.md`](demo/advocate-demo/README.md).
+`./run_demo.sh --live` calls the gardener's model on your own machine and renders the result in memory; `--verify-self` SHA-256s every script and fixture against the canonical fingerprint. Everything runs on your machine — replay needs nothing but Python. See [`demo/advocate-demo/README.md`](demo/advocate-demo/README.md).
 
 ## Explore the full system
 

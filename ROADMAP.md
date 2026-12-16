@@ -50,12 +50,12 @@ PCIS is designed around seven recurring failure modes of production AI memory sy
 
 ## Demo 1 — The Advocate Demo
 
-A CLI proof-of-concept for single-agent compliance and self-challenge (Position B). A legal-assistant agent holds a fabricated case citation at 0.95 confidence; the gardener — not told which leaf to attack — challenges it against the record's own verification note. Its confidence moves under challenge and the counter is surfaced for review; a live gardener pass writes the counter to the record. Runs in under 60 seconds.
+A CLI proof-of-concept for single-agent compliance and self-challenge (Position B). A legal-assistant agent holds a fabricated case citation at 0.95 confidence; the gardener — not told which leaf to attack — challenges it against the record's own verification note. The net confidence moves under challenge. The original claim is left unmodified. Replay does not write to disk. A `pcis gardener` pass appends the counter as a new leaf beside the claim and saves the tree, unless a check drops it, and a human can review the counter on the record. The claim is on `precedent`. Counters on `identity`, `philosophy`, and `core` are staged for human review before commit; synapse suggestions are staged. Runs in under 60 seconds.
 
 ```bash
 cd demo/advocate-demo
 ./run_demo.sh                 # replay a locked, recorded real gardener run
-./run_demo.sh --live          # run the gardener fresh on your own local model
+./run_demo.sh --live          # call the shipped model and render the result in memory
 ./run_demo.sh --verify-self   # SHA-256 every script + fixture vs the canonical fingerprint
 ```
 
