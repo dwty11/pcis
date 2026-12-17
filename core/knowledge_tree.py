@@ -47,6 +47,7 @@ except ImportError:  # Windows: no fcntl -> advisory locking degrades (see modul
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -159,6 +160,319 @@ def now_utc():
 def hash_leaf(content, branch, timestamp):
     data = f"{branch}:{timestamp}:{content}"
     return hashlib.sha256(data.encode()).hexdigest()
+
+
+# Leaf hash schemas.
+# 1 (also the implicit schema when ``hash_schema`` is absent): ``hash_leaf``
+# above, which covers branch, timestamp, and content only. That function's
+# source is part of the upstream parity contract and must stay byte-identical.
+# 2: every field on the leaf is inside the digest. New writes use schema 2.
+HASH_SCHEMA_V1 = 1
+HASH_SCHEMA_V2 = 2
+
+# Keys a schema-2 leaf may carry. ``hash`` is the digest itself and is not
+# part of the preimage. Any other key is rejected at verify time so a field
+# added later cannot sit outside the hash unnoticed.
+_V2_LEAF_KEYS = frozenset({
+    "author",
+    "branch",
+    "confidence",
+    "content",
+    "created",
+    "hash",
+    "hash_schema",
+    "id",
+    "is_counter",
+    "last_refreshed",
+    "promoted_to",
+    "pruned",
+    "pruned_at",
+    "pruned_reason",
+    "root_at_signing",
+    "signed",
+    "source",
+})
+_V2_REQUIRED = ("id", "content", "source", "created", "confidence")
+_V2_STRINGS = frozenset({"id", "content", "source", "created", "branch"})
+_V2_NULLABLE_STRINGS = frozenset({
+    "promoted_to",
+    "pruned_at",
+    "pruned_reason",
+    "author",
+    "last_refreshed",
+    "root_at_signing",
+})
+_V2_BOOLS = frozenset({"pruned", "signed", "is_counter"})
+_HEX = frozenset("0123456789abcdef")
+
+
+def _reject_surrogates(obj):
+    """Raise ValueError if any string contains a UTF-16 surrogate code unit.
+
+    ``json.dumps(..., ensure_ascii=False)`` raises UnicodeEncodeError on a
+    lone surrogate. Verification must turn that into a validation error
+    rather than an uncaught traceback. A well-formed non-BMP character is a
+    single Python code point and is not in this range.
+    """
+    if type(obj) is str:
+        for ch in obj:
+            if 0xD800 <= ord(ch) <= 0xDFFF:
+                raise ValueError("lone UTF-16 surrogate in string")
+    elif type(obj) is dict:
+        for key, value in obj.items():
+            _reject_surrogates(key)
+            _reject_surrogates(value)
+    elif type(obj) is list or type(obj) is tuple:
+        for value in obj:
+            _reject_surrogates(value)
+
+
+def validate_confidence(value):
+    """Accept a confidence in [0, 1] that canonical JSON can round-trip.
+
+    Rejects bool (``True`` is an ``int`` subclass), NaN, infinities, values
+    outside [0, 1], and integers that overflow or lose precision when
+    converted to float. Does not format with a fixed ``.6f`` width: ``0.95``
+    and ``0.9500004`` stay distinct.
+    """
+    if type(value) is bool or type(value) not in (int, float):
+        raise ValueError(
+            f"confidence must be a real number in [0, 1], got {type(value).__name__}"
+        )
+    if type(value) is int:
+        try:
+            as_float = float(value)
+        except OverflowError as exc:
+            raise ValueError("confidence integer is too large to convert") from exc
+        if as_float != value or math.isnan(as_float) or math.isinf(as_float):
+            raise ValueError("confidence integer does not round-trip through float")
+        if value < 0 or value > 1:
+            raise ValueError("confidence must be between 0 and 1 inclusive")
+        return value
+    if math.isnan(value) or math.isinf(value):
+        raise ValueError("confidence must be finite")
+    if value < 0.0 or value > 1.0:
+        raise ValueError("confidence must be between 0 and 1 inclusive")
+    try:
+        token = json.dumps(value, allow_nan=False)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError("confidence cannot be encoded") from exc
+    parsed = json.loads(token)
+    if type(parsed) is not float or parsed != value:
+        raise ValueError("confidence does not round-trip")
+    return value
+
+
+def _check_v2_field(key, value):
+    """Type-check one schema-2 field. Missing keys are not passed in."""
+    if key == "confidence":
+        return validate_confidence(value)
+    if key == "hash_schema":
+        if type(value) is not int or value != HASH_SCHEMA_V2:
+            raise ValueError("hash_schema must be the integer 2")
+        return value
+    if key in _V2_BOOLS:
+        if type(value) is not bool:
+            raise ValueError(f"{key} must be a bool")
+        return value
+    if key in _V2_STRINGS:
+        if type(value) is not str:
+            raise ValueError(f"{key} must be a string")
+        return value
+    if key in _V2_NULLABLE_STRINGS:
+        if value is not None and type(value) is not str:
+            raise ValueError(f"{key} must be a string or null")
+        return value
+    raise ValueError(f"unrecognized leaf key: {key}")
+
+
+def _v2_payload(leaf, branch):
+    """The object schema 2 hashes. Only keys present on the leaf are included.
+
+    ``branch`` is always bound, from the branch the leaf actually sits in.
+    An explicit ``branch`` on the leaf must equal that location. An explicit
+    null is included; a missing key is not, so the two do not hash alike.
+    """
+    if type(branch) is not str or branch == "":
+        raise ValueError("branch must be a non-empty string")
+    if type(leaf) is not dict:
+        raise ValueError("leaf must be an object")
+    unknown = sorted(key for key in leaf if key not in _V2_LEAF_KEYS)
+    if unknown:
+        raise ValueError("unrecognized leaf key(s): " + ", ".join(unknown))
+    schema = leaf.get("hash_schema")
+    if type(schema) is not int or schema != HASH_SCHEMA_V2:
+        raise ValueError(
+            f"hash_schema must be the integer 2, got {schema!r}"
+        )
+    if "branch" in leaf and leaf["branch"] != branch:
+        raise ValueError(
+            f"leaf branch {leaf['branch']!r} does not match the branch "
+            f"it sits in ({branch!r})"
+        )
+    for key in _V2_REQUIRED:
+        if key not in leaf:
+            raise ValueError(f"v2 leaf missing {key}")
+    payload = {}
+    for key, value in leaf.items():
+        if key == "hash":
+            continue
+        payload[key] = _check_v2_field(key, value)
+    payload["branch"] = branch
+    _reject_surrogates(payload)
+    return payload
+
+
+def _canonical_json_bytes(payload):
+    """UTF-8 canonical JSON: sorted keys, no extra whitespace, raw Unicode."""
+    _reject_surrogates(payload)
+    try:
+        text = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise ValueError(f"cannot canonicalize leaf: {exc}") from exc
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("lone UTF-16 surrogate in string") from exc
+
+
+def hash_leaf_v2(leaf, branch):
+    """Schema-2 digest: SHA-256(0x02 || UTF-8 canonical JSON of the leaf).
+
+    The stored ``hash`` field is not part of the preimage.
+    """
+    payload = _v2_payload(leaf, branch)
+    return hashlib.sha256(b"\x02" + _canonical_json_bytes(payload)).hexdigest()
+
+
+def leaf_hash_schema(leaf):
+    """Return 1 or 2. A missing ``hash_schema`` is schema 1.
+
+    An explicit null is not schema 1: missing and null must not collapse.
+    ``True`` and ``2.0`` are rejected (``type(v) is int``).
+    """
+    if type(leaf) is not dict:
+        raise ValueError("leaf must be an object")
+    if "hash_schema" not in leaf:
+        return HASH_SCHEMA_V1
+    value = leaf["hash_schema"]
+    if type(value) is not int or value not in (HASH_SCHEMA_V1, HASH_SCHEMA_V2):
+        raise ValueError(
+            f"hash_schema must be the integer 1 or 2, got {value!r}"
+        )
+    return value
+
+
+def expected_leaf_hash(leaf, branch):
+    """Recompute the digest a leaf must carry under its own schema."""
+    schema = leaf_hash_schema(leaf)
+    if schema == HASH_SCHEMA_V1:
+        return hash_leaf(leaf["content"], branch, leaf["created"])
+    return hash_leaf_v2(leaf, branch)
+
+
+def rehash_leaf(leaf, branch):
+    """Write ``leaf['hash']`` from the leaf's schema. Returns the digest.
+
+    Schema 1 keeps the historical ``hash_leaf`` result, so a confidence or
+    prune update does not move a v1 hash. Schema 2 rebinds every present field.
+    """
+    leaf["hash"] = expected_leaf_hash(leaf, branch)
+    return leaf["hash"]
+
+
+def _reject_duplicate_keys(pairs):
+    """``object_pairs_hook`` that refuses a repeated key instead of keeping the last."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key}")
+        obj[key] = value
+    return obj
+
+
+def load_json_strict(path):
+    """Load JSON, rejecting duplicate keys. Raises ValueError on either fault."""
+    with open(path, "r", encoding="utf-8") as handle:
+        try:
+            return json.load(handle, object_pairs_hook=_reject_duplicate_keys)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid JSON in {path}: {exc}") from exc
+
+
+def normalize_root_hex(value, label="root"):
+    """Return a lowercase 64-hex digest, or raise ValueError."""
+    if type(value) is not str:
+        raise ValueError(f"{label} must be a 64-character hex string")
+    text = value.strip().lower()
+    if len(text) != 64 or any(ch not in _HEX for ch in text):
+        raise ValueError(f"{label} must be a 64-character hex string")
+    return text
+
+
+_CHECKPOINT_KEYS = frozenset({
+    "schema", "root_hash", "min_hash_schema", "tree_sha256",
+})
+
+
+def parse_root_checkpoint(data):
+    """Validate a detached checkpoint object. Does not read or write a tree.
+
+    Shape: ``{"schema": 1, "root_hash": "<64 hex>", "min_hash_schema": 2}``.
+    ``tree_sha256`` is optional and is returned for the caller to compare
+    against the tree file's bytes. ``save_tree`` never writes this file.
+    """
+    if type(data) is not dict:
+        raise ValueError("checkpoint must be a JSON object")
+    unknown = sorted(set(data) - _CHECKPOINT_KEYS)
+    if unknown:
+        raise ValueError("unrecognized checkpoint key(s): " + ", ".join(unknown))
+    if type(data.get("schema")) is not int or data.get("schema") != 1:
+        raise ValueError("checkpoint schema must be the integer 1")
+    root = normalize_root_hex(data.get("root_hash"), "checkpoint root_hash")
+    minimum = data.get("min_hash_schema", None)
+    if "min_hash_schema" in data:
+        if type(minimum) is not int or minimum < 1:
+            raise ValueError("min_hash_schema must be a positive integer")
+    else:
+        minimum = None
+    tree_sha = None
+    if "tree_sha256" in data:
+        tree_sha = normalize_root_hex(data.get("tree_sha256"), "checkpoint tree_sha256")
+    return {
+        "schema": 1,
+        "root_hash": root,
+        "min_hash_schema": minimum,
+        "tree_sha256": tree_sha,
+    }
+
+
+def migrate_leaf_hashes(tree):
+    """Upgrade schema-1 leaves to schema 2 and recompute branch and root hashes.
+
+    Leaves that are already schema 2 are left as they are. Returns
+    ``{"upgraded": n, "already_v2": n}``. Does not write a checkpoint.
+    """
+    upgraded = 0
+    already = 0
+    for branch_name, branch in tree.get("branches", {}).items():
+        for leaf in branch.get("leaves", []):
+            schema = leaf_hash_schema(leaf)
+            if schema == HASH_SCHEMA_V2:
+                already += 1
+                continue
+            leaf["hash_schema"] = HASH_SCHEMA_V2
+            leaf["hash"] = hash_leaf_v2(leaf, branch_name)
+            upgraded += 1
+        branch["hash"] = compute_branch_hash(branch.get("leaves", []))
+    tree["root_hash"] = compute_root_hash(tree)
+    return {"upgraded": upgraded, "already_v2": already}
 
 
 MERKLE_PAD = hashlib.sha256(b"PCIS_MERKLE_PAD").hexdigest()
@@ -407,8 +721,22 @@ def compute_root_hash(tree):
     return level[0]
 
 
-def verify_tree_integrity(tree):
-    """Recompute every hash from content up. Returns (ok, errors).
+def verify_tree_integrity(tree, expected_root=None, min_hash_schema=None):
+    """Recompute every hash from the leaves up. Returns (ok, errors).
+
+    Schema 1 (no ``hash_schema``, or ``hash_schema`` 1) uses ``hash_leaf`` and
+    ignores fields that formula does not cover, so existing trees verify as
+    before. Schema 2 recomputes ``hash_leaf_v2``, which binds every present
+    field and the branch the leaf actually sits in.
+
+    ``expected_root``, when given, is compared to the recomputed tree root.
+    It is not read from the tree. ``min_hash_schema`` rejects leaves whose
+    schema is lower, so a checkpoint that requires schema 2 fails a legacy
+    tree even when that tree is internally consistent.
+
+    A validation error (bad types, a lone surrogate, a duplicate-key tree
+    that was already parsed into an illegal leaf) is reported in ``errors``.
+    It is not raised, so ``verify`` does not crash on a hostile leaf.
 
     Tolerates branches written without a stored ``hash`` (e.g. a freshly
     ``init``-ed tree writes ``{"leaves": []}``): an EMPTY hashless branch is
@@ -416,12 +744,34 @@ def verify_tree_integrity(tree):
     hashed trees behave exactly as before, so existing callers are unaffected.
     """
     errors = []
+    if min_hash_schema is not None and (
+        type(min_hash_schema) is not int or min_hash_schema < 1
+    ):
+        errors.append("min_hash_schema must be a positive integer")
+        min_hash_schema = None
+    anchored = None
+    if expected_root is not None:
+        try:
+            anchored = normalize_root_hex(expected_root, "expected_root")
+        except ValueError as exc:
+            errors.append(str(exc))
     for bname, branch in tree.get("branches", {}).items():
         leaves = branch.get("leaves", [])
         for leaf in leaves:
-            expected = hash_leaf(leaf["content"], bname, leaf["created"])
+            leaf_id = leaf.get("id", "?") if type(leaf) is dict else "?"
+            try:
+                schema = leaf_hash_schema(leaf)
+                if min_hash_schema is not None and schema < min_hash_schema:
+                    errors.append(
+                        f"leaf {leaf_id} in {bname}: hash_schema {schema} "
+                        f"is below minimum {min_hash_schema}"
+                    )
+                expected = expected_leaf_hash(leaf, bname)
+            except (KeyError, TypeError, ValueError, UnicodeEncodeError) as exc:
+                errors.append(f"leaf {leaf_id} in {bname}: {exc}")
+                continue
             if expected != leaf.get("hash"):
-                errors.append(f"leaf {leaf['id']} in {bname}: content-hash mismatch")
+                errors.append(f"leaf {leaf_id} in {bname}: content-hash mismatch")
         stored_bh = branch.get("hash")
         expected_bh = compute_branch_hash(leaves)
         if stored_bh is None:
@@ -429,10 +779,25 @@ def verify_tree_integrity(tree):
                 errors.append(f"branch {bname}: missing hash")
         elif expected_bh != stored_bh:
             errors.append(f"branch {bname}: hash mismatch")
-    expected_root = compute_root_hash(tree)
-    if expected_root != tree.get("root_hash", ""):
+    recomputed = compute_root_hash(tree)
+    if recomputed != tree.get("root_hash", ""):
         errors.append("root hash mismatch")
+    if anchored is not None and recomputed != anchored:
+        errors.append("root does not match expected anchor")
     return len(errors) == 0, errors
+
+
+def load_tree_for_verify(path=None):
+    """Load a tree for verification, rejecting duplicate JSON keys.
+
+    A missing file falls through to ``load_tree`` (which synthesizes an
+    empty tree and does not write it). A corrupt file or a repeated key
+    raises ValueError instead of exiting the process.
+    """
+    path = path or TREE_FILE
+    if not os.path.exists(path):
+        return load_tree(path)
+    return load_json_strict(path)
 
 
 def load_tree(path=None):
@@ -529,28 +894,34 @@ def add_knowledge(tree, branch, content, source="session", confidence=0.7):
         raise ValueError(f"leaf content too long ({len(content)} chars, max 10000)")
     if not branch or not branch.strip():
         raise ValueError("branch name cannot be empty")
-    if not isinstance(confidence, (int, float)) or confidence < 0.0 or confidence > 1.0:
-        raise ValueError(f"confidence must be between 0.0 and 1.0, got {confidence}")
+    if type(source) is not str:
+        raise ValueError("source must be a string")
+    confidence = validate_confidence(confidence)
     # Sanitize content before storage
     content, san_flags = sanitize_input(content)
     if san_flags:
         logger.info("[add_knowledge] sanitization flags for branch '%s': %s", branch, san_flags)
     if not content or not content.strip():
         raise ValueError("leaf content is empty after sanitization")
+    _reject_surrogates(content)
+    _reject_surrogates(source)
     if branch not in tree["branches"]:
         tree["branches"][branch] = {"hash": "", "leaves": []}
     timestamp = now_utc()
-    leaf_hash = hash_leaf(content, branch, timestamp)
     leaf_id = str(uuid.uuid4())
+    # Schema 2 binds every field that is present, including the explicit
+    # null ``promoted_to``. The digest is computed after the leaf exists so
+    # id, confidence, and hash_schema are inside it.
     leaf = {
         "id": leaf_id,
-        "hash": leaf_hash,
         "content": content,
         "source": source,
         "confidence": confidence,
         "created": timestamp,
-        "promoted_to": None
+        "promoted_to": None,
+        "hash_schema": HASH_SCHEMA_V2,
     }
+    leaf["hash"] = hash_leaf_v2(leaf, branch)
     tree["branches"][branch]["leaves"].append(leaf)
     tree["branches"][branch]["hash"] = compute_branch_hash(
         tree["branches"][branch]["leaves"]
@@ -562,10 +933,12 @@ def prune_leaf(tree, branch, leaf_id, hard=False, reason="manual"):
     """Mark a leaf as pruned (soft) or remove it (hard).
 
     Soft prune (default): the leaf stays in the tree with `pruned=True`,
-    `pruned_at`, and `pruned_reason` fields added. The leaf's stored hash
-    is unchanged, so the branch and root hashes are unchanged — past
-    Merkle proofs still verify, and an adversary cannot silently remove
-    an inconvenient leaf. Search, confidence walks, and other active
+    `pruned_at`, and `pruned_reason` set. On a schema-1 leaf those fields
+    are outside ``hash_leaf``, so the leaf hash, the branch hash, and any
+    proof against that branch root stay valid. On a schema-2 leaf the same
+    fields are inside the digest: the leaf is rehashed and the branch and
+    root move, which is what makes the prune visible. The leaf is not
+    removed either way. Search, confidence walks, and other active
     operations should skip leaves where `leaf.get("pruned")` is true.
 
     Hard prune: removes the leaf from the list entirely and recomputes
@@ -590,7 +963,13 @@ def prune_leaf(tree, branch, leaf_id, hard=False, reason="manual"):
                 leaf["pruned"] = True
                 leaf["pruned_at"] = now_utc()
                 leaf["pruned_reason"] = reason
-                # Branch hash unchanged — leaf hash preserved in chain.
+                # Schema 1: hash_leaf ignores these fields, so the digest
+                # and the branch root stay put. Schema 2: rebind them.
+                rehash_leaf(leaf, branch)
+                tree["branches"][branch]["hash"] = compute_branch_hash(
+                    tree["branches"][branch]["leaves"]
+                )
+                tree["root_hash"] = compute_root_hash(tree)
             return True
     return False
 

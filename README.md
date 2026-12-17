@@ -58,7 +58,7 @@ Open `http://localhost:5555` — nine tabs (Adversarial first), the full archite
 ./verify.sh        # re-derives every leaf hash from content, recomputes the Merkle root
 ```
 
-Open `data/tree.json`, change one character in any leaf's content, run `./verify.sh` again — the status flips to `✗ TAMPERED` and names the leaf. Undo the change; `✓ Untampered`. The check re-derives every hash from content and compares it with the root stored in the same file; what that does not catch is listed under [What PCIS is not](#what-pcis-is-not). This is the commodity half; the gardener challenging its own beliefs — above — is the part that isn't a commodity.
+Open `data/tree.json`, change one character in any leaf's content, run `./verify.sh` again — the status flips to `✗ TAMPERED` and names the leaf. Undo the change; `✓ Untampered`. `./verify.sh` is a self-consistency check: it re-derives every hash and compares the result with the root stored in the same file. It does not compare that root to anything held outside the file. `pcis verify --expect-root`, `--checkpoint`, or `--cert` does. What that still does not catch is listed under [What PCIS is not](#what-pcis-is-not). This is the commodity half; the gardener challenging its own beliefs — above — is the part that isn't a commodity.
 
 ## Challenge what your agent believes — on your own claims
 
@@ -99,7 +99,7 @@ The gardener attacks overconfident leaves from the model's own knowledge — no 
 
 ## What PCIS is *not*
 
-These limits are deliberate — each belongs in a separate layer, and claiming otherwise would be the exact overclaim PCIS exists to catch.
+These limits are deliberate — each belongs in a separate layer, and claiming otherwise would be the exact overclaim PCIS exists to catch. Bare `pcis verify` checks internal self-consistency only. An anchor or signing key that lives on the same host as the tree is not an independent witness. An anchor does not prevent rollback to an older anchored tree. Synapse and contradiction authentication (`verify_synapses`, `combined_root_hash`) is not in this check.
 
 - **Not a blockchain.** Append-only and hash-linked, yes — but no chain, no consensus, no token, no network. One agent, locally verifiable. A blockchain immortalizes data it never questions; PCIS spends its compute attacking its own.
 - **Not a vector database.** It challenges what it holds, not just returns it.
@@ -110,10 +110,10 @@ These limits are deliberate — each belongs in a separate layer, and claiming o
 - **Not a state commitment, and no forward secrecy.** The tree is an attestation log — history-shaped, not a current-state snapshot. A compromised key allows backdating; rotation is operator-driven, old records stay verifiable under old keys.
 - **Not a review gate on every gardener write.** A counter committed on an ordinary branch also writes a link to the claim it challenges, without staging, when the model named that claim (a failed link write is ignored); only counters on constitutional beliefs and the connections the gardener suggests wait for review. On the commit path, a challenge is dropped if it names an unknown branch, fails a check, or is judged a near-duplicate.
 
-Seven more are open defects, not design — each is listed on the [Roadmap](ROADMAP.md#open-defects):
+Seven more were open defects in 1.5.0, not design — each is listed on the [Roadmap](ROADMAP.md#open-defects). The first two are narrower now; the residual is what the bullets say:
 
-- **`verify` trusts its own file.** It compares the re-derived root with the root stored in the same file, so an edit that recomputes every hash and the root passes; only a root held outside the file, such as a signed root, catches it.
-- **Confidence, source, id and the pruned flag are not hashed.** A leaf's hash covers its branch, timestamp and content, so changing any of the four passes `verify` and leaves the root unchanged.
+- **Bare `verify` trusts its own file.** With no anchor it compares the re-derived root with the root stored in the same file, so an edit that recomputes every hash and the root still passes. `pcis verify --expect-root`, `--checkpoint`, or `--cert` compares that recomputed root to a value you supply. A copy of the root, or a signing key, kept on the same host is not an independent witness, and an anchor does not prevent rollback to an older anchored tree.
+- **Schema-1 leaves do not bind confidence, source, id, or the pruned flag.** A leaf with no `hash_schema`, or with `hash_schema` 1, still hashes only its branch, timestamp, and content, so changing any of the four passes `verify` and leaves the root unchanged. Leaves written now use `hash_schema` 2, which binds those fields. `pcis migrate-hashes` upgrades a tree. A checkpoint with `"min_hash_schema": 2` rejects a tree that still has a schema-1 leaf.
 - **Links are not checked.** `verify` does not check the links between claims, and the root signature does not cover them.
 - The near-duplicate check compares a new counter only with leaves whose content starts with COUNTER:. Counters written in the gardener's current format carry no such prefix, so they are not compared with each other. Traced from the code; not yet reproduced end to end.
 - **The already-challenged guard misses new counters.** It looks for a `COUNTER: [id]` prefix that counters in the gardener's current format do not carry.

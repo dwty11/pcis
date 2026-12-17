@@ -120,8 +120,11 @@ class TestAddKnowledgeSanitization(unittest.TestCase):
         content = "Test\u200B content"
         kt.add_knowledge(tree, "test", content)
         leaf = tree["branches"]["test"]["leaves"][-1]
-        expected_hash = kt.hash_leaf("Test content", "test", leaf["created"])
-        self.assertEqual(leaf["hash"], expected_hash)
+        self.assertEqual(leaf["hash_schema"], 2)
+        self.assertEqual(leaf["hash"], kt.hash_leaf_v2(leaf, "test"))
+        self.assertNotEqual(
+            leaf["hash"], kt.hash_leaf("Test content", "test", leaf["created"])
+        )
 
 
 if __name__ == "__main__":

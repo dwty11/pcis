@@ -643,8 +643,26 @@ class TestMerkleProofs(unittest.TestCase):
         )
 
     def test_soft_prune_preserves_branch_hash_and_proofs(self):
-        """Default soft prune keeps branch hash and proofs intact — audit story."""
-        tree = self._tree_with_leaves(4)
+        """Schema-1 soft prune keeps the branch hash: prune fields are outside hash_leaf."""
+        tree = {"version": 1, "instance": "test", "root_hash": "",
+                "last_updated": "", "branches": {
+                    "technical": {"hash": "", "leaves": []}}}
+        for i in range(4):
+            content = f"fact number {i}"
+            ts = "2026-01-15 12:00:00 UTC"
+            digest = kt.hash_leaf(content, "technical", ts)
+            tree["branches"]["technical"]["leaves"].append({
+                "id": f"leaf-{i}",
+                "hash": digest,
+                "content": content,
+                "source": "test",
+                "confidence": 0.8,
+                "created": ts,
+                "promoted_to": None,
+            })
+        tree["branches"]["technical"]["hash"] = kt.compute_branch_hash(
+            tree["branches"]["technical"]["leaves"])
+        tree["root_hash"] = kt.compute_root_hash(tree)
         leaf_id = tree["branches"]["technical"]["leaves"][0]["id"]
         proof = kt.generate_proof(tree, "technical", leaf_id)
         old_root = proof["branch_root"]

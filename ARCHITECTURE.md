@@ -46,8 +46,10 @@ runs in it.
 is not portability of *behaviour*. The integrity layer does not move when you swap the model; **the
 agent's conduct does.** PCIS guarantees that the current substrate, with each leaf's `created`
 timestamp (part of the leaf hash), survives a model swap. A soft prune, the default, keeps the leaf
-in the Merkle root and marks it pruned. A hard prune removes it and changes the branch hash. Only a
-soft prune keeps the leaf. PCIS does not guarantee that the next model reasons over that substrate
+in the tree and marks it pruned. On a schema-1 leaf the digest does not move, so the root and
+existing proofs stay valid. On a schema-2 leaf the pruned flag is inside the digest, so the root
+moves and an old proof no longer matches. A hard prune removes the leaf and changes the branch
+hash. PCIS does not guarantee that the next model reasons over that substrate
 as well as the last one. Anyone claiming "any model, any provider" as a behavioural property is
 overreading this section.
 
@@ -98,7 +100,7 @@ This means the root hash is a model-agnostic identity. An agent can switch under
 **`core/knowledge_tree.py`** — The foundation. Everything else depends on this. It defines the data model: a tree has branches (e.g. "identity", "lessons", "technical", "relationships"), and each branch holds leaves. Each leaf carries an id, hash, content, source, confidence score, created timestamp, and promoted_to field.
 
 Four critical functions:
-- `hash_leaf` — SHA-256 from content + branch + timestamp
+- `hash_leaf` — schema 1: SHA-256 of `branch:timestamp:content`. Schema 2 (`hash_leaf_v2`) is SHA-256 of `0x02` plus the UTF-8 canonical JSON of every field actually present on the leaf, including confidence, source, id, and the pruned flag. New writes use schema 2. A missing `hash_schema` stays schema 1, so existing trees keep verifying.
 - `compute_branch_hash` — builds a binary Merkle tree from sorted leaf hashes with RFC 6962 domain separation (`0x00` leaf / `0x01` node prefixes); odd levels are padded with a zero-hash (`MERKLE_PAD`), **not** duplicated, to prevent CVE-2012-2459 collisions
 - `compute_root_hash` — takes all branch hashes, iteratively pairs and hashes upward in a binary tree until one root remains
 - `tree_lock()` — context manager wrapping the full read-modify-write cycle under an exclusive file lock: load → mutate → write, all atomic

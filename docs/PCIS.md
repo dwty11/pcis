@@ -61,7 +61,9 @@ Leaves:     <n>
 Status:     ✓ Untampered
 ```
 
-Change one byte of any leaf's content and run it again — the status flips to `✗ TAMPERED` and names the offending leaf. The check re-derives every hash from content, so a silent edit can't hide.
+Change one byte of any leaf's content and run it again — the status flips to `✗ TAMPERED` and names the offending leaf. The check re-derives every hash from the leaf, so a silent edit that leaves the stored hashes untouched can't hide.
+
+That check is internal. `./verify.sh` and a bare `pcis verify` compare the recomputed root with the root stored in the same file: a self-consistency check, not a comparison against a root you hold elsewhere. `pcis verify --expect-root`, `--checkpoint`, or `--cert` makes that comparison. An anchor or signing key kept on the same host as the tree is not an independent witness, and an anchor does not prevent rollback to an older anchored tree. Links between claims (`verify_synapses`, `combined_root_hash`) are not authenticated by this check.
 
 ## The whole of it
 

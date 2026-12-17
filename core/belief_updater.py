@@ -90,10 +90,14 @@ def _find_leaf_in_tree(tree, leaf_id):
 
 
 def _rehash_leaf_and_chain(tree, branch_name, leaf):
-    """Recompute leaf hash, branch hash, and root hash."""
-    from core.knowledge_tree import hash_leaf, compute_branch_hash, compute_root_hash
+    """Recompute leaf hash, branch hash, and root hash.
 
-    leaf["hash"] = hash_leaf(leaf["content"], branch_name, leaf["created"])
+    Schema 2 rebinds confidence. Schema 1 still uses ``hash_leaf``, which
+    does not cover confidence, so a v1 digest does not move.
+    """
+    from core.knowledge_tree import rehash_leaf, compute_branch_hash, compute_root_hash
+
+    rehash_leaf(leaf, branch_name)
     tree["branches"][branch_name]["hash"] = compute_branch_hash(
         tree["branches"][branch_name]["leaves"]
     )
@@ -237,6 +241,14 @@ def recompute_all(tree, synapses=None, log_file=None):
             }
             log.append(entry)
             changes.append(entry)
+
+    # The reset above can change confidence without a later synapse step
+    # noticing. Rebind every affected leaf once more so a schema-2 tree
+    # stays consistent even when the replay itself is a no-op.
+    for leaf_id in affected_ids:
+        branch_name, leaf = _find_leaf_in_tree(tree, leaf_id)
+        if leaf is not None and branch_name is not None:
+            _rehash_leaf_and_chain(tree, branch_name, leaf)
 
     _save_update_log(log, log_file)
 

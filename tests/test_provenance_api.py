@@ -279,7 +279,7 @@ class TestDetectionDoesNotDependOnTheRoot:
         for bname, branch in tree["branches"].items():
             for leaf in branch["leaves"]:
                 leaf["content"] = "[[REHASHED TAMPER]] " + leaf["content"]
-                leaf["hash"] = kt.hash_leaf(leaf["content"], bname, leaf["created"])
+                kt.rehash_leaf(leaf, bname)
                 target = leaf["id"]
                 break
             if target:

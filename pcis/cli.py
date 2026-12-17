@@ -8,7 +8,8 @@ Usage:
     pcis show [BRANCH]
     pcis search <query> [--top-k N] [--branch BRANCH]
     pcis root
-    pcis verify
+    pcis verify [--expect-root HEX] [--checkpoint PATH] [--cert PATH] [--require-anchor]
+    pcis migrate-hashes
     pcis proof <leaf_id>
     pcis assess <leaf_id>
     pcis prune <branch> <leaf_id>
@@ -238,22 +239,169 @@ def cmd_root(args):
     print(root)
 
 
-def cmd_verify(args):
-    """Verify tree integrity — re-derives every hash from leaf content."""
-    _set_base_dir(args)
-    from knowledge_tree import load_tree, compute_root_hash, verify_tree_integrity
+_ANCHOR_NOTE = (
+    "Note: no external anchor supplied — self-consistency check only."
+)
 
-    tree = load_tree()
-    ok, errors = verify_tree_integrity(tree)
+
+def _verify_cert_anchor(cert_path, tree_path):
+    """Check an approved-root cert against the tree file.
+
+    Returns ``(root_hex, errors)``. ``verify_claim`` is necessary and not
+    sufficient: a claim-only result (no tree comparison) is a failure, and
+    the recomputed leaf hashes are checked separately by the caller.
+    """
+    from knowledge_tree import load_json_strict, normalize_root_hex
+    from signing import PUBLIC_KEY_FILE, _default_key_path, verify_claim
+
+    if not tree_path or not os.path.exists(tree_path):
+        return None, [
+            "refusing claim-only verification: no tree file to compare"
+        ]
+    try:
+        cert = load_json_strict(cert_path)
+    except (OSError, ValueError) as exc:
+        return None, [f"certificate: {exc}"]
+    pub_path = _default_key_path(PUBLIC_KEY_FILE)
+    if not os.path.exists(pub_path):
+        return None, [
+            f"pinned public key absent: {pub_path} (refusing embedded-key trust)"
+        ]
+    with open(pub_path, encoding="utf-8") as handle:
+        pin = hashlib.sha256(handle.read().strip().encode()).hexdigest()
+    ok, detail = verify_claim(cert, pin, tree_path)
+    if (not ok) or ("claim-only" in str(detail)):
+        return None, [detail or "certificate verification failed"]
+    claim = cert.get("claim") if type(cert) is dict else None
+    if type(claim) is not dict or "root_hash" not in claim:
+        return None, ["certificate has no claim.root_hash"]
+    try:
+        return normalize_root_hex(claim["root_hash"], "certificate root_hash"), []
+    except ValueError as exc:
+        return None, [str(exc)]
+
+
+def cmd_verify(args):
+    """Verify tree integrity.
+
+    With no anchor this is a self-consistency check: every hash is re-derived
+    and compared with the root stored in the same file. ``--expect-root``,
+    ``--checkpoint``, and ``--cert`` compare that recomputed root to a value
+    supplied from outside the tree file. A same-host copy of the root, or a
+    signing key that lives beside the tree, is not an independent witness.
+    An anchor does not prevent rollback to an older anchored tree. Synapse
+    authentication is not part of this command.
+    """
+    _set_base_dir(args)
+    from knowledge_tree import (
+        TREE_FILE,
+        compute_root_hash,
+        load_json_strict,
+        load_tree_for_verify,
+        normalize_root_hex,
+        parse_root_checkpoint,
+        verify_tree_integrity,
+    )
+
+    supplied = bool(args.expect_root or args.checkpoint or args.cert)
+    if args.require_anchor and not supplied:
+        print("Refusing to verify: --require-anchor is set and no external anchor was given.")
+        print("   Supply --expect-root, --checkpoint, or --cert.")
+        sys.exit(2)
+
+    tree_path = TREE_FILE
+    try:
+        tree = load_tree_for_verify(tree_path)
+    except ValueError as exc:
+        print(f"🔴 TAMPERED — {exc}")
+        sys.exit(1)
+
+    expected_roots = []
+    min_hash_schema = None
+
+    if args.expect_root:
+        try:
+            expected_roots.append(normalize_root_hex(args.expect_root, "--expect-root"))
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            sys.exit(2)
+
+    if args.checkpoint:
+        try:
+            checkpoint = parse_root_checkpoint(load_json_strict(args.checkpoint))
+        except (OSError, ValueError) as exc:
+            print(f"Error: checkpoint: {exc}")
+            sys.exit(2)
+        expected_roots.append(checkpoint["root_hash"])
+        if checkpoint["min_hash_schema"] is not None:
+            min_hash_schema = checkpoint["min_hash_schema"]
+        if checkpoint["tree_sha256"] is not None:
+            if not os.path.exists(tree_path):
+                print("🔴 TAMPERED — checkpoint tree_sha256 set but no tree file to hash")
+                sys.exit(1)
+            with open(tree_path, "rb") as handle:
+                actual = hashlib.sha256(handle.read()).hexdigest()
+            if actual != checkpoint["tree_sha256"]:
+                print("🔴 TAMPERED — checkpoint tree_sha256 does not match the tree file")
+                sys.exit(1)
+
+    if args.cert:
+        cert_root, cert_errors = _verify_cert_anchor(args.cert, tree_path)
+        if cert_errors:
+            print("🔴 TAMPERED — certificate anchor failed:")
+            for err in cert_errors:
+                print(f"   - {err}")
+            sys.exit(1)
+        expected_roots.append(cert_root)
+
+    if len(set(expected_roots)) > 1:
+        print("🔴 TAMPERED — supplied anchors do not name the same root")
+        sys.exit(1)
+
+    expected = expected_roots[0] if expected_roots else None
+    ok, errors = verify_tree_integrity(
+        tree, expected_root=expected, min_hash_schema=min_hash_schema,
+    )
     root = compute_root_hash(tree)
+    anchored = expected is not None
 
     if ok:
-        print(f"✅ CLEAN — tree integrity verified: {root[:24]}...")
+        if anchored:
+            print(f"✅ CLEAN — tree integrity verified against external anchor: {root[:24]}...")
+        else:
+            print(f"✅ CLEAN — tree integrity verified: {root[:24]}...")
+            print(_ANCHOR_NOTE)
     else:
         print(f"🔴 TAMPERED — integrity check failed ({len(errors)} error(s)):")
-        for e in errors:
-            print(f"   - {e}")
+        for err in errors:
+            print(f"   - {err}")
+        if not anchored:
+            print(_ANCHOR_NOTE)
         sys.exit(1)
+
+
+def cmd_migrate_hashes(args):
+    """Upgrade schema-1 leaves to hash_schema 2 and recompute roots.
+
+    Does not write a checkpoint. Schema-2 leaves are left in place.
+    """
+    _set_base_dir(args)
+    from knowledge_tree import TREE_FILE, migrate_leaf_hashes, tree_lock
+
+    if not os.path.exists(TREE_FILE):
+        print(f"No tree at {TREE_FILE}")
+        sys.exit(1)
+    try:
+        with tree_lock() as tree:
+            result = migrate_leaf_hashes(tree)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
+    print(
+        f"Migrated {result['upgraded']} leaf(s) to hash_schema 2 "
+        f"({result['already_v2']} already on schema 2)."
+    )
+    print(f"Root: {tree['root_hash']}")
 
 
 def cmd_proof(args):
@@ -834,8 +982,43 @@ def main():
     sub.add_parser("reindex", help="Rebuild the semantic search index (needs Ollama)")
     sub.add_parser("root", help="Print Merkle root hash")
 
-    # verify
-    sub.add_parser("verify", help="Verify tree integrity")
+    # verify — bare invocation is a self-consistency check. An external anchor
+    # is optional and, when supplied, is compared to the recomputed root.
+    p = sub.add_parser(
+        "verify",
+        help="Verify tree integrity (self-consistency unless an anchor is given)",
+        description=(
+            "Recompute every leaf hash and the Merkle root. With no anchor this "
+            "checks the tree against the root stored in the same file "
+            "(self-consistency only). --expect-root, --checkpoint, and --cert "
+            "compare that recomputed root to a value you supply. A same-host "
+            "anchor or signing key is not an independent witness. An anchor does "
+            "not prevent rollback to an older anchored tree. Synapse "
+            "authentication (verify_synapses, combined_root_hash) is not part of "
+            "this command."
+        ),
+    )
+    p.add_argument("--expect-root", metavar="HEX", help="64-hex root the recomputed tree root must match")
+    p.add_argument(
+        "--checkpoint",
+        metavar="PATH",
+        help="Detached checkpoint JSON (schema, root_hash, optional min_hash_schema and tree_sha256). Never written by save",
+    )
+    p.add_argument(
+        "--cert",
+        metavar="PATH",
+        help="Approved-root certificate. Verifies the claim and the tree; claim-only is a failure",
+    )
+    p.add_argument(
+        "--require-anchor",
+        action="store_true",
+        help="Exit 2 unless --expect-root, --checkpoint, or --cert is given",
+    )
+
+    sub.add_parser(
+        "migrate-hashes",
+        help="Upgrade schema-1 leaves to hash_schema 2 and recompute roots",
+    )
 
     # proof
     p = sub.add_parser("proof", help="Generate inclusion proof")
@@ -964,6 +1147,7 @@ def main():
         "reindex": cmd_reindex,
         "root": cmd_root,
         "verify": cmd_verify,
+        "migrate-hashes": cmd_migrate_hashes,
         "proof": cmd_proof,
         "assess": cmd_assess,
         "prune": cmd_prune,

@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 
 from core.knowledge_tree import (
     TREE_FILE,
-    hash_leaf,
     load_tree,
+    rehash_leaf,
     save_tree,
 )
 
@@ -79,9 +79,9 @@ def apply_decay_to_tree(tree_path=None, half_life_days=180, dry_run=False, now=N
                 drop = old_conf - new_conf
                 drops.append(drop)
                 leaf["confidence"] = new_conf
-                # Recompute leaf hash with updated confidence
-                # Note: confidence is not part of the hash (hash = branch:timestamp:content)
-                # but we still count it as updated
+                # Schema 1 ignores confidence, so this digest does not move.
+                # Schema 2 binds it; the following save recomputes the roots.
+                rehash_leaf(leaf, branch_name)
                 updated += 1
                 decayed_leaves.append((leaf["id"], old_conf, new_conf))
 

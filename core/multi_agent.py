@@ -11,9 +11,21 @@ No external dependencies. Python 3.10+.
 from datetime import datetime, timezone
 
 try:
-    from core.knowledge_tree import add_knowledge, now_utc
+    from core.knowledge_tree import (
+        add_knowledge,
+        compute_branch_hash,
+        compute_root_hash,
+        now_utc,
+        rehash_leaf,
+    )
 except ImportError:
-    from knowledge_tree import add_knowledge, now_utc
+    from knowledge_tree import (
+        add_knowledge,
+        compute_branch_hash,
+        compute_root_hash,
+        now_utc,
+        rehash_leaf,
+    )
 
 
 def register_agent(tree, agent_id, metadata=None):
@@ -70,11 +82,18 @@ def add_knowledge_as(tree, agent_id, branch, content, source, confidence):
 
     leaf_id = add_knowledge(tree, branch, content, source=source, confidence=confidence)
 
-    # Find the leaf we just added and set the author field
+    # Find the leaf we just added and set the author field. Schema 2 binds
+    # author, so the digest written by add_knowledge (before author existed)
+    # has to be recomputed. Schema 1 ignores the field.
     for leaf in tree["branches"][branch]["leaves"]:
         if leaf["id"] == leaf_id:
             leaf["author"] = agent_id
+            rehash_leaf(leaf, branch)
             break
+    tree["branches"][branch]["hash"] = compute_branch_hash(
+        tree["branches"][branch]["leaves"]
+    )
+    tree["root_hash"] = compute_root_hash(tree)
 
     return leaf_id
 

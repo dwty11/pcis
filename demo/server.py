@@ -220,17 +220,17 @@ def _leaf_row(leaf_id, verify_result, attestable):
 
 
 def _content_hash_ok(leaf, branch_name):
-    """Does this leaf's content still hash to its own stored value?
+    """Does this leaf still hash to its stored digest?
 
     TREE INTEGRITY — a different question from the retrieval trace, and the
     only one of the two that catches a tamper made BEFORE a trace was taken.
-    Uses the same primitive as knowledge_tree.verify_tree_integrity rather
-    than parsing that function's error strings.
+    Uses expected_leaf_hash, the same dispatch as verify_tree_integrity:
+    schema 1 covers content, branch, and timestamp; schema 2 covers the leaf.
     """
     try:
-        from core.knowledge_tree import hash_leaf
+        from core.knowledge_tree import expected_leaf_hash
 
-        return hash_leaf(leaf["content"], branch_name, leaf["created"]) == leaf.get("hash")
+        return expected_leaf_hash(leaf, branch_name) == leaf.get("hash")
     except Exception:
         return None  # unknown — never silently "ok"
 

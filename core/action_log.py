@@ -135,7 +135,7 @@ def _apply_tree_feedback(belief_id, outcome_severity, tool_name, agent_id, descr
     Wrapped in try/except — tree-update failure must not crash the caller.
     """
     try:
-        from knowledge_tree import add_knowledge, tree_lock
+        from knowledge_tree import add_knowledge, rehash_leaf, tree_lock
 
         confidence_delta = 0.0
         counter_leaf_id = None
@@ -162,7 +162,10 @@ def _apply_tree_feedback(belief_id, outcome_severity, tool_name, agent_id, descr
                 new_conf = max(0.01, old_conf - (0.10 * outcome_severity))
             else:
                 new_conf = old_conf
-            target_leaf["confidence"] = new_conf
+            if new_conf != old_conf:
+                target_leaf["confidence"] = new_conf
+                # Schema 2 binds confidence. Schema 1's digest ignores it.
+                rehash_leaf(target_leaf, target_branch)
             confidence_delta = round(new_conf - old_conf, 6)
 
             if outcome_severity > 0.8 and target_branch:

@@ -73,7 +73,7 @@ def main() -> int:
         add_knowledge,
         compute_branch_hash,
         compute_root_hash,
-        hash_leaf,
+        expected_leaf_hash,
         now_utc,
     )
     from signing import verify_root_standalone
@@ -183,7 +183,7 @@ def main() -> int:
     #    where the attacker forgot to (or couldn't) recompute the chain upward.
     for bname, branch in received_tree.get("branches", {}).items():
         for leaf in branch.get("leaves", []):
-            expected = hash_leaf(leaf["content"], bname, leaf["created"])
+            expected = expected_leaf_hash(leaf, bname)
             if expected != leaf.get("hash"):
                 print(f"  [6] ❌ Leaf hash mismatch in branch {bname!r}:")
                 print(f"          leaf id  : {str(leaf.get('id',''))[:12]}…")

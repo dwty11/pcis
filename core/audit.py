@@ -66,13 +66,30 @@ def _now_iso_utc():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
+def _is_schema_v2(leaf):
+    """True only for an exact integer schema of 2. ``True`` and ``2.0`` are not."""
+    return type(leaf.get("hash_schema")) is int and leaf.get("hash_schema") == 2
+
+
 def _project_leaf(leaf, branch_name):
     """Project a tree leaf into the canonical snapshot shape.
 
-    Renames `created` -> `created_at`. Defaults missing fields per spec:
-      signed         -> False
-      root_at_signing -> None  (null in JSON; not "")
+    Schema 1 (no ``hash_schema``, or ``hash_schema`` 1) keeps the historical
+    projection: ``created`` is renamed to ``created_at``, and ``signed`` /
+    ``root_at_signing`` are defaulted when absent. That shape is what
+    existing bundles verify against, and it is hashed with ``hash_leaf``.
+
+    Schema 2 keeps every field that is actually present (so a missing key
+    and an explicit null stay distinct) and records the branch the leaf
+    sits in. The snapshot verifier recomputes ``hash_leaf_v2`` from that
+    projection instead of dropping the schema-2 fields and rehashing as v1.
     """
+    if _is_schema_v2(leaf):
+        projected = {key: value for key, value in leaf.items() if key != "hash"}
+        if "branch" not in projected:
+            projected["branch"] = branch_name
+        projected["hash"] = leaf.get("hash")
+        return projected
     return {
         "branch": branch_name,
         "confidence": leaf.get("confidence"),
@@ -239,7 +256,12 @@ def verify_bundle(bundle_path, public_key_path=None):
     }
 
     # ── Layer 1: snapshot ──────────────────────────────────────────────
-    from knowledge_tree import compute_branch_hash, compute_root_hash, hash_leaf
+    from knowledge_tree import (
+        compute_branch_hash,
+        compute_root_hash,
+        expected_leaf_hash,
+        hash_leaf,
+    )
 
     manifest_branches = manifest.get("branches", [])
     leaves_by_branch = {b: [] for b in manifest_branches}
@@ -266,12 +288,16 @@ def verify_bundle(bundle_path, public_key_path=None):
             snapshot_detail = "snapshot leaf missing 'branch' field"
             break
 
-        # Re-hash from canonical inputs
+        # Re-hash from canonical inputs. Schema 2 uses the projected leaf
+        # (created, not created_at). Schema 1 keeps hash_leaf(content, branch, created_at).
         try:
-            expected = hash_leaf(leaf["content"], branch, leaf["created_at"])
-        except KeyError as e:
+            if _is_schema_v2(leaf):
+                expected = expected_leaf_hash(leaf, leaf.get("branch", branch))
+            else:
+                expected = hash_leaf(leaf["content"], branch, leaf["created_at"])
+        except (KeyError, TypeError, ValueError, UnicodeEncodeError) as e:
             snapshot_failed = True
-            snapshot_detail = f"snapshot leaf missing field: {e}"
+            snapshot_detail = f"snapshot leaf invalid: {e}"
             break
 
         stored = leaf.get("hash")

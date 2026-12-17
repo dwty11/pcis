@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Added:**
+
+- **Merkle leaf `hash_schema` 2.** New leaves bind every field that is present — branch, confidence, content, created, id, source, pruned state, and the other keys the tree already writes — as SHA-256 of a `0x02` prefix plus UTF-8 canonical JSON. Schema 1 (`hash_leaf`, branch + timestamp + content) is unchanged, so existing trees and the demo fixtures still verify.
+- **External root checks on `pcis verify`.** `--expect-root`, `--checkpoint`, and `--cert` compare the recomputed root to a value held outside the tree file. `--require-anchor` refuses to run without one. Bare `pcis verify` stays a self-consistency check and still exits 0.
+- **`pcis migrate-hashes`.** Upgrades schema-1 leaves to schema 2 and recomputes branch and root hashes. It does not write a checkpoint.
+
+**Notes:**
+
+- A same-host anchor or signing key is not an independent witness. An anchor does not prevent rollback to an older anchored tree. Synapse authentication (`verify_synapses`, `combined_root_hash`) is unchanged and still unchecked.
+
 ## v1.5.0 (2026-10-07)
 
 **Breaking:**

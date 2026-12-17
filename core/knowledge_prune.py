@@ -50,7 +50,14 @@ PRUNE_LOG = os.path.join(BASE_DIR, "data", "prune-log.json")
 TZ_UTC = timezone.utc
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from knowledge_tree import compute_root_hash, compute_branch_hash, save_tree, tree_lock
+from knowledge_tree import (
+    compute_root_hash,
+    compute_branch_hash,
+    rehash_leaf,
+    save_tree,
+    tree_lock,
+    validate_confidence,
+)
 
 
 def now_utc():
@@ -304,12 +311,11 @@ def cmd_execute(yes=False, dry_run=False):
                     leaf["pruned"] = True
                     leaf["pruned_at"] = now_utc()
                     leaf["pruned_reason"] = "auto_flag: " + ", ".join(c["reasons"])
+                    # Schema 1: digest unchanged. Schema 2: the prune is bound
+                    # and the root moves when the lock saves the tree.
+                    rehash_leaf(leaf, c["branch"])
                     pruned += 1
                     break
-            # Branch and root hashes are intentionally unchanged — soft
-            # prune preserves Merkle inclusion so adversaries cannot
-            # silently remove inconvenient leaves. Audit queries can
-            # filter on `pruned=True` to inspect what was pruned and when.
 
     prune_log = load_prune_log()
     prune_log["sessions"].append({
@@ -323,7 +329,7 @@ def cmd_execute(yes=False, dry_run=False):
     prune_log["total_pruned"] += pruned
     save_prune_log(prune_log)
 
-    print(f"Soft-pruned {pruned} leaf(s) (marked pruned=True; tree hash unchanged).")
+    print(f"Soft-pruned {pruned} leaf(s) (marked pruned=True; schema-2 leaves rehashed).")
 
 
 def cmd_review(yes=False, dry_run=False):
@@ -374,17 +380,19 @@ def cmd_review(yes=False, dry_run=False):
                 leaf["pruned"] = True
                 leaf["pruned_at"] = now_utc()
                 leaf["pruned_reason"] = "interactive_review"
+                rehash_leaf(leaf, branch_name)
                 actions["pruned"] += 1
                 if not yes:
-                    print("  -> SOFT-PRUNED (hash preserved)\n")
+                    print("  -> SOFT-PRUNED (schema-2 leaf rehashed)\n")
             elif action == 'r' and not yes:
                 new_conf = input("  New confidence (0.0-1.0): ").strip()
                 try:
-                    leaf["confidence"] = float(new_conf)
+                    leaf["confidence"] = validate_confidence(float(new_conf))
                     leaf["last_refreshed"] = now_utc()
+                    rehash_leaf(leaf, branch_name)
                     actions["refreshed"] += 1
                     print(f"  -> REFRESHED to {new_conf}\n")
-                except ValueError:
+                except (ValueError, OverflowError):
                     print("  -> Invalid, skipped\n")
             elif action == 'k':
                 actions["kept"] += 1
