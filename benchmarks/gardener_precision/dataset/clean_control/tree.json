@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "created": "2026-06-15 12:00:00 UTC",
+  "last_updated": "2026-06-15 12:00:00 UTC",
+  "instance": "clean_control",
+  "branches": {
+    "dispatch": {
+      "hash": "2984db1a16c2aed9cfb36a5a275ce2c1c9ec0c766187d2fae8e423237d5c42aa",
+      "leaves": [
+        {
+          "id": "77d4b5cd-8618-5edc-9fe8-82a35ad4461a",
+          "content": "Item 310046 lists West shift close recorded at fourteen hundred utc on the dock, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "16d43912c1c6680e1b99bc0552d7761673c25d55c4a30deac6f0a143ed4b6f8f"
+        },
+        {
+          "id": "0f53d1f5-6a8d-5e99-bb58-6b1ac08c87e5",
+          "content": "Item 310037 lists West outbound carrier recorded as holt freight for the shift, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "5d3efc7a411f60b48d0dfaffcb11c83721e457ba154f5113bed3e9ba0c99b37f"
+        },
+        {
+          "id": "16f3527d-f508-5154-86b4-e76606ebce2c",
+          "content": "Item 310010 lists West span from oh six hundred to fourteen hundred as eight hours, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "ba9f5a5fb1aa8abeb4343f2a05866762accab778abeab5841eef4ef9e9033083"
+        },
+        {
+          "id": "0d4109b0-45f5-54c1-8d0e-882689773965",
+          "content": "Item 310040 lists West pallets dispatched recorded at seventeen on the outbound, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "0fbe10c6bb76564bd775e016f65c82aa50e6ccb7bb69c6f5932f3edcc32454a3"
+        }
+      ]
+    },
+    "storage": {
+      "hash": "d565bc4af2f54478ec8eb0fe09bee3b12875bc3d660e4e91fe865c3a2e43ca03",
+      "leaves": [
+        {
+          "id": "0b0c3e1b-a0aa-50e3-8319-cc1970700d95",
+          "content": "Item 310041 lists West no damage tags recorded on pallets held in storage, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "8cfddc512e9c354eb729dcd6612bdbac3ecd8c81ac9e690c1a69322d390022c6"
+        },
+        {
+          "id": "970d9b73-a268-59ce-83d8-f48aa2b2ffd6",
+          "content": "Item 310012 lists West wrap on stored pallets recorded as clear only this shift, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "71a7218d9d403a606175c3857de91d08476d8dd8297978004ecdd1e76a3d0c8f"
+        },
+        {
+          "id": "5e3a47d9-55f5-5faf-b047-f3b306e82653",
+          "content": "Item 310053 lists West storage block recorded as the north warehouse this shift, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "94139a607d89ce353fddc0ba63daacd9d0f0c4f3e78bf10b93c0a526b23f6508"
+        },
+        {
+          "id": "313f8866-daa2-58c2-a65d-07ecb4856f09",
+          "content": "Item 310038 lists West aisle count recorded at eight in the north warehouse, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "90883fd64a75bac8086eff39822c32c815d21a274ea762df0c03cf3446cae9fd"
+        },
+        {
+          "id": "2cc5c0a1-ee62-522a-b934-4ff74769b0ef",
+          "content": "Item 310016 lists West pallets stored recorded at forty two matching the receipt, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "bc67dff37bc3dc5600b38191fcc119275dd2ebc7499ff896fd923cf033203ab3"
+        }
+      ]
+    },
+    "receiving": {
+      "hash": "43b03afa3454eca5287b6ed50e1c8a8d8e47581602fd3362f872a02779a093e0",
+      "leaves": [
+        {
+          "id": "93a005b0-f540-543f-a4b2-094ff0d17f3d",
+          "content": "Item 310006 lists West shift open recorded at oh six hundred utc on the dock, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "98aea03efcef2b94d7aa8eece8fc5ce55641fff70a1be84947c61b2f266015d8"
+        },
+        {
+          "id": "d03a03c9-44b7-589f-ae75-014428d2f1dd",
+          "content": "Item 310018 lists West dock door three recorded as the intake door for the shift, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "3fa145ce7e22ba27d96d3bba2b74bf2464edead946798d91b45efd747bd3d4a7"
+        },
+        {
+          "id": "cf863c09-1a77-5661-a5e0-496cc0cb6528",
+          "content": "Item 310007 lists West no damage tags recorded on receipt at the inbound dock, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "ecfa954b38806cf2d523ab7386e168d1bde2bbe4828ed8be8484fadc4715b045"
+        },
+        {
+          "id": "912788ff-ce0a-5d59-8ded-59624d560b2c",
+          "content": "Item 310048 lists West inbound carrier recorded as holt freight for the shift, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "4ecc12fd4142b95c4786ddbcebdeea576e185ca02f22a00119663b11320ab2dc"
+        },
+        {
+          "id": "0eac0679-ea42-5e8e-80f3-d199e1097483",
+          "content": "Item 310022 lists West pallets received recorded at forty two on the inbound dock, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "2b7bd4f8d00506d8001617fba79abd519b3b49d96ee2f36504f5d33ff0889eff"
+        }
+      ]
+    }
+  },
+  "root_hash": "0032e8f821c43759c31b56c08b879bc009e0642181cc6cd9e5cb89909cebe366"
+}

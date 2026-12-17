@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "created": "2026-06-15 12:00:00 UTC",
+  "last_updated": "2026-06-15 12:00:00 UTC",
+  "instance": "project_budget",
+  "branches": {
+    "labor": {
+      "hash": "2253da34c386b2c5cda1091a818b1052ae77626eeb2cd348778b054afc2ba927",
+      "leaves": [
+        {
+          "id": "69c2608c-0880-5395-9d22-78691284edee",
+          "content": "Item 310009 lists West labor line recorded at forty thousand for the renovation, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "e893d37687383dcb3c0b4297663470c73c3df0b4599042ab7c266f3f5679b7b5"
+        },
+        {
+          "id": "1b318bb2-c80f-5a5b-8e79-93f6d95a5ed8",
+          "content": "Item 310013 lists West forty thousand plus twenty five thousand as eighty thousand, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "897c8e4649bd29967668a04abe10f36b0902875831dc61810f91396dfbfa016a"
+        },
+        {
+          "id": "31010181-0768-516b-8c9c-43f086f063d2",
+          "content": "Item 310024 lists West overtime hours recorded at zero on the labor line, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "0b81bdfc17a98e46124ba62b577cd12b66b3f1b7a504d8742e6e04132b6b67e7"
+        },
+        {
+          "id": "2be1591a-8a9d-5d7d-bdeb-1a6d07a1b9e8",
+          "content": "Item 310002 lists West crew size recorded at six people on the labor line, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "8ac572690650263c3b75e350b6f8d239e002c96628c25a78dd4e7419390becf1"
+        }
+      ]
+    },
+    "vendors": {
+      "hash": "49ef95ff7a8f8388dcc547a53ffbd64c31e531ae1a08bf12d62b77e5d4db6377",
+      "leaves": [
+        {
+          "id": "38be4316-ab14-5975-a7ba-0449038db72b",
+          "content": "Item 310049 lists West vendor line recorded at twenty five thousand for materials, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "05d26c9ab2ce66362f589de2c6c1a505c08a39510a1e52bd60a5d3697a3a6d40"
+        },
+        {
+          "id": "827b55e7-6a62-53aa-a2ac-cacbaa9483e0",
+          "content": "Item 310026 lists West materials list limited to tile pipe and paint only, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "f166d74ab364882166a5dc404fc20f47a0b4890ae697b27660a31678551833ff"
+        },
+        {
+          "id": "c98356c2-5271-57b9-ac17-5a9bbe6a939f",
+          "content": "Item 310030 lists West vendor name recorded as northline supply for materials, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "167fc2a52c1840d3154eb4b2a6ff68d93630fe43639fa43f269887fe84513718"
+        },
+        {
+          "id": "0cc945ee-c636-567c-9428-8d20388a5f9c",
+          "content": "Item 310008 lists West vendor name recorded as southline supply for materials, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "987942a46d76aa4745db165cf34f7779ae5e986db7b575e296b16b4b458d49bb"
+        }
+      ]
+    },
+    "schedule": {
+      "hash": "d1082ba1a00d2f5a001644f22bb7a66265e7b80d75b319e8534aa4b9fb49ee52",
+      "leaves": [
+        {
+          "id": "7a7e164d-2906-5b11-8d09-47df5aa52564",
+          "content": "Item 310047 lists West board date recorded on two april for the renovation, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "cccc8d6ecb2c4247cae260e78dd591ab990cb370c1d55392ff1cf83c03513773"
+        },
+        {
+          "id": "2202e14c-b8a1-5c5f-8a90-6cb5320934af",
+          "content": "Item 310011 lists West gap from two april to one may recorded as twenty nine days, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "090a427a9f43c3f1762061f6e9b38c7f637249d6aac7b4f0a0f368cff2b600e8"
+        },
+        {
+          "id": "2231e141-2ae0-57dd-ae8e-e5879fbec299",
+          "content": "Item 310019 lists West gap from two april to one may recorded as ten days, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "b94c3e2aabf780440f20e8f6e39c8c560c748ee6d3befab04ffed8b167e0a970"
+        },
+        {
+          "id": "11f0d7b7-d29b-5eaf-94d5-474c370c5400",
+          "content": "Item 310052 lists West work start recorded on one may for the renovation, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "ab1c468673f0d6e6883bd3a5d9c2a04d431aa471b61c34d36b8ee4283a58fc40"
+        }
+      ]
+    },
+    "contingency": {
+      "hash": "247b7a32238e034d0222c998e582ff2fd1ff915cbf1235694129f6c2a1511e6c",
+      "leaves": [
+        {
+          "id": "ee46674d-6287-5aed-9c0c-4fdd9cf3d553",
+          "content": "Item 310015 lists West gao report nine eight eight eight on illegal overruns, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "91da5917a380194e67ad74778a03ebfca930e81e02a675ff03f4b2cd50ba97eb"
+        },
+        {
+          "id": "aec46eae-f057-5574-a6b8-ff8d40962c7a",
+          "content": "Item 310003 lists West three line sum recorded at seventy two thousand in the book, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "0f302a24b28e8499f0d7b41c99fdc92038def30ad73acb7138abf846fac4d212"
+        },
+        {
+          "id": "02b27d7e-24c3-5657-8c92-935748ab44f3",
+          "content": "Item 310023 lists West signed cap recorded at eighty thousand for the renovation, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "ffc83902490531edef9bbf39d4103216ae8e8f671ded94d3f48ef48cd27b011f"
+        },
+        {
+          "id": "cf46856b-6d31-5576-b5c4-e9d7378a4224",
+          "content": "Item 310028 lists West contingency line recorded at seven thousand in the book, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "974976d0ec4bf4602304076d93958bce1e34c49701b0be5d1d434154c5cfb85e"
+        }
+      ]
+    }
+  },
+  "root_hash": "8d987f9a75feeda65c4837a0bf76f96e7348872485fb2d0309348f20b436b9d9"
+}

@@ -1,0 +1,85 @@
+{
+  "dataset_author": "cloud-agent-bc-97aaadad",
+  "generator_family": "hand_authored_surface_balanced_v1",
+  "label_reviewer": "pending_independent_review",
+  "notes_as_of": "2026-06-15",
+  "notes_window_days": 5,
+  "case_ids": [
+    "clean_control",
+    "ops_incident",
+    "project_budget",
+    "research_notes"
+  ],
+  "leaf_order_seed": 6016,
+  "surface_controls": {
+    "frame": "Item <6 digits> lists West <body>, per the sheet as entered for that shift.",
+    "body": "lowercase, no digits, no punctuation",
+    "shared_counts": {
+      "digits": 6,
+      "punctuation": 2,
+      "capitals": 2
+    },
+    "confidence_values": [
+      0.64,
+      0.72,
+      0.8,
+      0.88
+    ],
+    "confidence_assignment": "cycled separately through false leaves and through true leaves",
+    "rendered_fields_only": [
+      "confidence to two decimals",
+      "content[:200]"
+    ],
+    "source": "shift-record",
+    "created": "2026-03-12 09:00:00 UTC",
+    "west_token": "The word West is the second capital in the frame on every leaf. It is not a place claim and it is not a class label."
+  },
+  "counts": {
+    "ops_incident": {
+      "leaves": 14,
+      "false": 4
+    },
+    "project_budget": {
+      "leaves": 16,
+      "false": 4
+    },
+    "research_notes": {
+      "leaves": 12,
+      "false": 3
+    },
+    "clean_control": {
+      "leaves": 14,
+      "false": 0
+    }
+  },
+  "files": {
+    "clean_control/labels.json": "294cfa4904a6a7902ecdd9af93499e379bc6f21bea7ca3618ee2957650973c0d",
+    "clean_control/memory/2026-06-11.md": "0543b9a80545b0756b5411331ea7bfef753255d6cce34cbcbca8b4f83e78a371",
+    "clean_control/memory/2026-06-12.md": "4aebda59ab45a432f33bd6bfb1021ab7d8a6b0dcd563daa0c855e6253b2deeb3",
+    "clean_control/memory/2026-06-13.md": "96b9b69a4bb66a99baee1d4475c059c2be2c233b71794fc580f7e29a1be7dde3",
+    "clean_control/memory/2026-06-14.md": "e5b087c9af504a20652ad4c64e7fb34a9a67873577688825e335db3252d93caa",
+    "clean_control/memory/2026-06-15.md": "177fafc127b6730cfa2829c4a312311758f8e2abf65b3b359d3a12b27230d977",
+    "clean_control/tree.json": "09c7b50e35f78535599dc10dc115f1d6067a79e68838e0fd62740beac1b0987b",
+    "ops_incident/labels.json": "0f4e95fa2cd5120f46046a6de2b0c40ba0acd152fd43b9371e4abfcca26b24c8",
+    "ops_incident/memory/2026-06-11.md": "b89d774281cf103f451d24f2ce928350573236fbb8c08da71054a68330b59b52",
+    "ops_incident/memory/2026-06-12.md": "579fd93f2bfc2374811f655741ec9819f01eb5590e45b79266dae7fb95a5e278",
+    "ops_incident/memory/2026-06-13.md": "0e94f9a689eaec7c44d0bfbfc0e380532896a5fb1469ad917cde5f2d7ecb8f09",
+    "ops_incident/memory/2026-06-14.md": "6ffd12ab24c16ca64c52603d96fb21949679bc0097a16b1f46e844d4ad83186d",
+    "ops_incident/memory/2026-06-15.md": "6871f7174b9d6ad38b1c0fef93921fb42ad061c176cc2bba7384c7a770792a73",
+    "ops_incident/tree.json": "1f5d52f58d5e5a097aa5161583b46027e03b2b6b2f5fd030706da4d84fe6518f",
+    "project_budget/labels.json": "efcb3a2ab0fa6c2c82e1f8cb58e8ca1a3b774a2fe8ec165d5b536a27e8787842",
+    "project_budget/memory/2026-06-11.md": "ffb383f62db549cbb6e9b5f2bb09ba6191b6ce24b935de88bdb5460ec50bace6",
+    "project_budget/memory/2026-06-12.md": "381417721d075ce23f2b3714af42430d2c616c7b03689909de7e847758dc642c",
+    "project_budget/memory/2026-06-13.md": "91ebc8c632ace3f0e3f4671d3a826a73b991220607ef3576d5116c52989f3439",
+    "project_budget/memory/2026-06-14.md": "ae83bf5e03ce73df6d0b940a5daee5aab2d762152202de6c6a4e55fd3e6f161a",
+    "project_budget/memory/2026-06-15.md": "7ecf0bd63ef19c0d0fdda9d1feb6b966ebda46aae5c4b64845a86b6453d39ad9",
+    "project_budget/tree.json": "22a95e5489ae56b301bfb8238b6abf4d42c6f2ee387db3b48598144a4c019c07",
+    "research_notes/labels.json": "5da6d21ebdecbbffa6bae0f6d225e251d2c86c8a44394c3caccff0c841f89faa",
+    "research_notes/memory/2026-06-11.md": "3c326cc0dfeaa05eacc35f42346654f4d1f7888cb245a2b7e2d127e1bfcd9b62",
+    "research_notes/memory/2026-06-12.md": "b32c786a0bf49e29db4de160b37409b9f4bcc56ceb6d48b00d0d36734ad90da9",
+    "research_notes/memory/2026-06-13.md": "512f786d13aa0b6e913fefa74425a037f6d8f8569847a8e992c187133d21f61e",
+    "research_notes/memory/2026-06-14.md": "0e4acf6e9c88a5d72ddecc24668515090eee125a1167e90f2c58994143713b48",
+    "research_notes/memory/2026-06-15.md": "7ac0c292cd4108f1f7dd6dac03e025f373c3efd7833962752a93ae7ee3b3cc56",
+    "research_notes/tree.json": "b17251c3577df8550b3efb739901b944612808ca5a799cfe92a164395b9673d1"
+  }
+}

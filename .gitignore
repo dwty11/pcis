@@ -11,7 +11,8 @@ build/
 pcis.egg-info/
 demo/demo_search_index.json
 demo/adversarial_validation_run.json
-memory/
+/memory/
+benchmarks/gardener_precision/runs/
 demo/hub.html
 demo/merkletree-vr.html
 demo/js/VRButton.js
