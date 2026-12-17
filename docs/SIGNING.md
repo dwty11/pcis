@@ -114,6 +114,29 @@ by design, not because the off-machine key placement failed.)
 external — if it is left in `data/`, an on-host process can sign the root. Keeping it off the
 machine, and keeping it out of version control, is the operator's responsibility.
 
+## Tree verification, and what an anchor is
+
+`pcis verify` with no flag recomputes every leaf hash and the Merkle root, then compares that root with `root_hash` in the same file. Exit 0 means the file is internally consistent. It does not mean a party outside the file has seen it. `./verify.sh` is that same check.
+
+Three optional anchors compare the recomputed root to a value you supply:
+
+- `--expect-root <64 hex>` — the root itself, from your own notes or another host.
+- `--checkpoint <path>` — a detached JSON file, `{"schema": 1, "root_hash": "<hex>", "min_hash_schema": 2}`, with an optional `tree_sha256` of a frozen tree file. `save_tree` does not write this file. `min_hash_schema: 2` rejects a tree that still has a schema-1 leaf, so a legacy tree cannot satisfy a checkpoint that requires the current leaf hash. A checkpoint that omits `min_hash_schema` does not set that floor: legacy v1 leaves still verify when the root matches.
+- `--min-hash-schema <N>` — impose a floor when `--expect-root`, `--cert`, or a checkpoint does not. When the checkpoint and this flag both set a floor, the stricter of the two is enforced.
+- `--cert <approved_root_cert.json>` — `verify_claim` against the pinned public key, and a real comparison with the tree file. A claim-only result, with no tree to compare, is a failure.
+
+`--require-anchor` exits 2 when none of the three is given. It is off by default, so existing `verify.sh` runs stay exit 0.
+
+What these anchors do not do:
+
+- A root, checkpoint, or signing key stored on the same host as the tree is not an independent witness. Whoever can rewrite the tree can rewrite the anchor.
+- An anchor does not prevent rollback. An older tree that still matches an older anchor verifies. Detecting that requires a history of anchors, which this command does not keep.
+- Synapse and contradiction authentication is not included. `combined_root_hash` is written beside the tree root; nothing in `pcis verify` checks `verify_synapses` or that combined root. That is a follow-up.
+
+`pcis migrate-hashes` rewrites schema-1 leaves to `hash_schema` 2 and recomputes the roots only when the file strict-loads (duplicate JSON keys are rejected) and `verify_tree_integrity` already passes. A tampered tree, or one with a repeated JSON key, is left untouched. It does not write a checkpoint. Take the checkpoint from the new root yourself, and keep it somewhere the tree's host does not write.
+
+The demo boot manifest pins `demo/server.py`. That file's per-leaf check now uses `expected_leaf_hash`, so the manifest's digest for `server.py` is updated with it. `demo_tree.json` and `index.html` are unchanged. The manifest is still only a same-host baseline: it says the demo files match what was last recorded, not that an outside party holds them.
+
 ## CLI reference
 
 | Command | Flag | Effect |

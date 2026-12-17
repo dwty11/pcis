@@ -189,28 +189,39 @@ def test_back_sign_marks_all_leaves(tmp_tree):
     assert leaves_marked == 2
 
 
-def test_back_sign_root_at_signing_matches_root(tmp_tree):
-    """Every leaf's root_at_signing must equal the tree's actual root hash."""
+def test_back_sign_records_the_root_it_affirmed(tmp_tree):
+    """root_at_signing is the root from before the schema-2 rehash.
+
+    signed and root_at_signing are inside a schema-2 digest, so writing them
+    moves the root. The recorded value is the root that was current when the
+    batch was affirmed, not the post-rehash root.
+    """
     from back_sign_leaves import back_sign_tree
+    from knowledge_tree import verify_tree_integrity
+
+    before = load_tree(tmp_tree["tree_path"])
+    root_before = compute_root_hash(before)
 
     back_sign_tree(tmp_tree["tree_path"])
 
-    tree = load_tree(tmp_tree["tree_path"])
-    actual_root = compute_root_hash(tree)
+    after = load_tree(tmp_tree["tree_path"])
+    root_after = compute_root_hash(after)
+    assert root_after != root_before
+    ok, errors = verify_tree_integrity(after)
+    assert ok, errors
 
-    for branch in tree["branches"].values():
+    for branch in after["branches"].values():
         for leaf in branch.get("leaves", []):
-            assert leaf["root_at_signing"] == actual_root, (
+            assert leaf["root_at_signing"] == root_before, (
                 f"Leaf {leaf['id']} root_at_signing {leaf['root_at_signing'][:12]} "
-                f"!= actual root {actual_root[:12]}"
+                f"!= affirmed root {root_before[:12]}"
             )
 
 
-def test_back_sign_does_not_change_root(tmp_tree):
-    """Adding signed/root_at_signing to leaves must not change leaf hashes
-    (which are computed from content+branch+timestamp only) and therefore
-    must not change the tree's root hash."""
+def test_back_sign_v2_root_moves_and_stays_clean(tmp_tree):
+    """Schema-2 leaves rehash when signed/root_at_signing are written."""
     from back_sign_leaves import back_sign_tree
+    from knowledge_tree import verify_tree_integrity
 
     tree_before = load_tree(tmp_tree["tree_path"])
     root_before = compute_root_hash(tree_before)
@@ -220,9 +231,9 @@ def test_back_sign_does_not_change_root(tmp_tree):
     tree_after = load_tree(tmp_tree["tree_path"])
     root_after = compute_root_hash(tree_after)
 
-    assert root_before == root_after, (
-        "Root hash must not change after back-signing"
-    )
+    assert root_before != root_after
+    ok, errors = verify_tree_integrity(tree_after)
+    assert ok, errors
 
 
 def test_back_sign_idempotent(tmp_tree):

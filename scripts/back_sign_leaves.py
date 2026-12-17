@@ -2,18 +2,21 @@
 """
 back_sign_leaves.py — Mark every leaf in a tree as part of a signed batch.
 
-For each leaf, sets:
+For each leaf that is not already marked, sets:
     "signed":          True
-    "root_at_signing": <Merkle root hash at the time this script ran>
+    "root_at_signing": <Merkle root hash at the time this script ran,
+                        computed before these fields were written>
 
 We do NOT add per-leaf Ed25519 signatures (overkill, slow). The single
 root_signature.json (produced by scripts/deploy_signing.py) cryptographically
 covers the whole tree state at signing time. Each leaf's root_at_signing
-field tells you which signed-root this leaf was last reaffirmed under.
+field tells you which root this leaf was reaffirmed under.
 
-Adding signed/root_at_signing to a leaf does NOT change the leaf's hash
-(leaf hashes are computed from content + branch + timestamp only), so the
-tree's root hash is preserved.
+On a schema-1 leaf those two fields are outside the digest, so the root
+does not move. On a schema-2 leaf they are inside the digest: the leaf is
+rehashed and the root moves. root_at_signing records the pre-rehash root,
+the value that was current when the batch was affirmed. A second run skips
+leaves that already carry both fields, so it does not walk the root again.
 
 Usage:
     python3 scripts/back_sign_leaves.py --tree /path/to/tree.json
@@ -35,19 +38,32 @@ def back_sign_tree(tree_path):
 
     Uses tree_lock() for safe concurrent access. Returns the count of leaves marked.
     """
-    from knowledge_tree import compute_root_hash, tree_lock
+    from knowledge_tree import (
+        assert_leaf_intact,
+        compute_root_hash,
+        rehash_leaf,
+        require_intact_tree,
+        tree_lock,
+    )
 
     count = 0
-    with tree_lock(path=tree_path) as tree:
-        # Compute the root before adding fields. Since signed/root_at_signing
-        # don't enter the leaf hash, this equals the post-mutation root, but
-        # capturing it once makes intent explicit.
+    with tree_lock(path=tree_path, strict_json=True) as tree:
+        # A leaf whose stored hash is already wrong must not be re-signed.
+        # Rehashing it would seal the tampered fields. The lock saves only
+        # when this block returns, so a refusal leaves the file untouched.
+        require_intact_tree(tree)
+        # Captured before the fields are written. Schema 2 then rehashes,
+        # so this value is the root being affirmed, not the post-rehash root.
         root_at_signing = compute_root_hash(tree)
-        for branch in tree.get("branches", {}).values():
+        for branch_name, branch in tree.get("branches", {}).items():
             for leaf in branch.get("leaves", []):
+                count += 1
+                if leaf.get("signed") is True and "root_at_signing" in leaf:
+                    continue
+                assert_leaf_intact(leaf, branch_name)
                 leaf["signed"] = True
                 leaf["root_at_signing"] = root_at_signing
-                count += 1
+                rehash_leaf(leaf, branch_name)
     return count
 
 
@@ -62,7 +78,11 @@ def main():
         print(f"Error: tree file not found: {args.tree}", file=sys.stderr)
         sys.exit(1)
 
-    count = back_sign_tree(args.tree)
+    try:
+        count = back_sign_tree(args.tree)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
     print(f"Back-signed {count} leaves in {args.tree}")
 
 

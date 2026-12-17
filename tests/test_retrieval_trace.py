@@ -161,7 +161,7 @@ class TestMismatch:
         tree = kt.load_tree(path)
         branch, leaf = find_leaf_in_tree(tree, ids["drifts"])
         leaf["content"] = "DriftScore fell 9.9 points"
-        leaf["hash"] = kt.hash_leaf(leaf["content"], branch, leaf["created"])
+        kt.rehash_leaf(leaf, branch)
         tree["branches"][branch]["hash"] = kt.compute_branch_hash(
             tree["branches"][branch]["leaves"]
         )

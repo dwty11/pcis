@@ -96,12 +96,13 @@ def record_change(leaf_id, change_type, old_value, new_value, reason, tree,
                 leaf_hash_after = leaf.get("hash", "")
                 break
 
-    # For confidence_update / decayed the hash doesn't change (confidence
-    # isn't part of hash_leaf), so before == after.  For content_edit the
-    # caller should pass the tree *after* rehashing, so hash_after is the
-    # new one.  We store old_value which lets us reconstruct.
+    # This function sees the tree after the caller has rehashed. Schema 1
+    # ignores confidence, so before and after really are the same digest.
+    # Schema 2 binds it, and the pre-change digest is not recoverable here;
+    # old_value holds the previous confidence. content_edit is the same
+    # shape: only the post-change digest is available.
     if change_type in ("confidence_update", "decayed"):
-        leaf_hash_before = leaf_hash_after  # hash unchanged
+        leaf_hash_before = leaf_hash_after
     else:
         # For content edits the hash will differ; caller is responsible for
         # having rehashed. We can only capture the *after* hash here.
