@@ -397,12 +397,30 @@ def _reject_duplicate_keys(pairs):
     return obj
 
 
+def loads_json_strict(data):
+    """Parse JSON text, rejecting duplicate keys instead of keeping the last.
+
+    ``data`` may be ``str`` or ``bytes``. A repeated key raises ValueError.
+    """
+    if isinstance(data, bytes):
+        try:
+            data = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"invalid JSON encoding: {exc}") from exc
+    if type(data) is not str:
+        raise ValueError("JSON text must be a string")
+    try:
+        return json.loads(data, object_pairs_hook=_reject_duplicate_keys)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid JSON: {exc}") from exc
+
+
 def load_json_strict(path):
     """Load JSON, rejecting duplicate keys. Raises ValueError on either fault."""
     with open(path, "r", encoding="utf-8") as handle:
         try:
-            return json.load(handle, object_pairs_hook=_reject_duplicate_keys)
-        except json.JSONDecodeError as exc:
+            return loads_json_strict(handle.read())
+        except ValueError as exc:
             raise ValueError(f"invalid JSON in {path}: {exc}") from exc
 
 
@@ -456,9 +474,20 @@ def parse_root_checkpoint(data):
 def migrate_leaf_hashes(tree):
     """Upgrade schema-1 leaves to schema 2 and recompute branch and root hashes.
 
+    Refuses, without mutating ``tree``, when ``verify_tree_integrity`` is not
+    clean. Rehashing a leaf whose schema-1 digest does not match its content
+    would replace the evidence of that tamper with a fresh schema-2 digest.
+    Duplicate JSON keys are a load-time failure: this function only sees an
+    already-parsed object, so the caller must have used ``loads_json_strict``.
+
     Leaves that are already schema 2 are left as they are. Returns
     ``{"upgraded": n, "already_v2": n}``. Does not write a checkpoint.
     """
+    ok, errors = verify_tree_integrity(tree)
+    if not ok:
+        raise ValueError(
+            "refusing to migrate: tree integrity check failed: " + "; ".join(errors)
+        )
     upgraded = 0
     already = 0
     for branch_name, branch in tree.get("branches", {}).items():
@@ -870,8 +899,13 @@ def _write_tree(tree, path):
 
 
 @contextmanager
-def tree_lock(path=None):
+def tree_lock(path=None, *, strict_json=False):
     """Acquire exclusive lock on tree file. Yields loaded tree, saves on exit.
+
+    ``strict_json=True`` loads with ``load_json_strict`` (duplicate keys raise)
+    and does not synthesize a missing file. The save runs only when the block
+    exits without an exception, so a caller that raises after a failed check
+    leaves the file untouched.
 
     On Windows (`fcntl` absent) the exclusive lock is skipped, so this ceases to
     guard against a concurrent writer between the load and the save; the save
@@ -882,7 +916,7 @@ def tree_lock(path=None):
     with open(lock_path, 'w') as lf:
         if fcntl is not None:
             fcntl.flock(lf, fcntl.LOCK_EX)
-        tree = load_tree(path)
+        tree = load_json_strict(path) if strict_json else load_tree(path)
         yield tree
         _write_tree(tree, path)
 

@@ -764,6 +764,147 @@ def test_migrate_hashes_upgrades_v1_and_is_idempotent(tmp_path):
     assert again["branches"]["lessons"]["leaves"][0]["hash"] == migrated["hash"]
 
 
+def test_migrate_refuses_a_tampered_v1_tree_and_leaves_the_file(tmp_path):
+    created = "2026-01-15 12:00:00 UTC"
+    leaf = {
+        "id": "v1",
+        "content": "legacy claim",
+        "source": "test",
+        "confidence": 0.6,
+        "created": created,
+        "hash": kt.hash_leaf("legacy claim", "lessons", created),
+    }
+    tree = _tree_with("lessons", leaf)
+    path = _write_tree(tmp_path, tree)
+    tree["branches"]["lessons"]["leaves"][0]["content"] = "tampered claim"
+    path.write_text(json.dumps(tree, indent=2), encoding="utf-8")
+    before = path.read_bytes()
+    rc, out, err = _run(["migrate-hashes"], tmp_path)
+    assert rc != 0
+    assert "refusing to migrate" in out
+    assert "integrity" in out
+    assert path.read_bytes() == before
+    assert err == "" or "Traceback" not in err
+
+
+def test_migrate_refuses_duplicate_json_keys_and_leaves_the_file(tmp_path):
+    created = "2026-01-15 12:00:00 UTC"
+    leaf = {
+        "id": "v1",
+        "content": "legacy claim",
+        "source": "test",
+        "confidence": 0.6,
+        "created": created,
+        "hash": kt.hash_leaf("legacy claim", "lessons", created),
+    }
+    tree = _tree_with("lessons", leaf)
+    path = _write_tree(tmp_path, tree)
+    dumped = path.read_text(encoding="utf-8")
+    needle = '"content": "legacy claim"'
+    assert needle in dumped
+    path.write_text(
+        dumped.replace(needle, '"content": "tampered claim", "content": "legacy claim"', 1),
+        encoding="utf-8",
+    )
+    before = path.read_bytes()
+    rc, out, err = _run(["migrate-hashes"], tmp_path)
+    assert rc != 0
+    assert "duplicate JSON key" in out
+    assert path.read_bytes() == before
+    assert "Traceback" not in err
+
+
+def test_expect_root_with_min_hash_schema_rejects_a_mixed_tree(tmp_path):
+    created = "2026-01-15 12:00:00 UTC"
+    v1 = {
+        "id": "legacy",
+        "content": "old claim",
+        "source": "test",
+        "confidence": 0.4,
+        "created": created,
+        "hash": kt.hash_leaf("old claim", "lessons", created),
+    }
+    v2 = _v2_leaf("technical", content="new claim", leaf_id="fresh")
+    tree = {
+        "version": 1,
+        "root_hash": "",
+        "branches": {
+            "lessons": {"hash": "", "leaves": [v1]},
+            "technical": {"hash": "", "leaves": [v2]},
+        },
+    }
+    _seal(tree)
+    _write_tree(tmp_path, tree)
+    rc, out, _err = _run(["verify", "--expect-root", tree["root_hash"]], tmp_path)
+    assert rc == 0, out
+    rc, out, _err = _run(
+        ["verify", "--expect-root", tree["root_hash"], "--min-hash-schema", "2"],
+        tmp_path,
+    )
+    assert rc == 1
+    assert "below minimum 2" in out
+
+
+def test_checkpoint_without_min_hash_schema_accepts_v1(tmp_path):
+    created = "2026-01-15 12:00:00 UTC"
+    leaf = {
+        "id": "v1",
+        "content": "legacy",
+        "source": "test",
+        "confidence": 0.9,
+        "created": created,
+        "hash": kt.hash_leaf("legacy", "lessons", created),
+    }
+    tree = _tree_with("lessons", leaf)
+    _write_tree(tmp_path, tree)
+    cp = tmp_path / "checkpoint.json"
+    cp.write_text(json.dumps({
+        "schema": 1,
+        "root_hash": tree["root_hash"],
+    }), encoding="utf-8")
+    rc, out, _err = _run(["verify", "--checkpoint", str(cp)], tmp_path)
+    assert rc == 0, out
+    assert "external anchor" in out
+
+    rc, out, _err = _run(
+        ["verify", "--checkpoint", str(cp), "--min-hash-schema", "2"],
+        tmp_path,
+    )
+    assert rc == 1
+    assert "below minimum 2" in out
+
+    # Checkpoint floor 1 and CLI floor 2: the stricter one is enforced.
+    cp.write_text(json.dumps({
+        "schema": 1,
+        "root_hash": tree["root_hash"],
+        "min_hash_schema": 1,
+    }), encoding="utf-8")
+    rc, out, _err = _run(
+        ["verify", "--checkpoint", str(cp), "--min-hash-schema", "2"],
+        tmp_path,
+    )
+    assert rc == 1
+    assert "below minimum 2" in out
+
+
+def test_migrate_leaf_hashes_does_not_mutate_a_failed_tree():
+    created = "2026-01-15 12:00:00 UTC"
+    leaf = {
+        "id": "v1",
+        "content": "legacy claim",
+        "source": "test",
+        "confidence": 0.6,
+        "created": created,
+        "hash": kt.hash_leaf("legacy claim", "lessons", created),
+    }
+    tree = _tree_with("lessons", leaf)
+    tree["branches"]["lessons"]["leaves"][0]["content"] = "tampered claim"
+    before = json.dumps(tree, sort_keys=True)
+    with pytest.raises(ValueError, match="refusing to migrate"):
+        kt.migrate_leaf_hashes(tree)
+    assert json.dumps(tree, sort_keys=True) == before
+
+
 # ---------------------------------------------------------------------------
 # Audit bundles
 # ---------------------------------------------------------------------------
@@ -817,6 +958,54 @@ def test_audit_bundle_verifies_schema_2_and_catches_a_dropped_field(tmp_path, mo
             zf.writestr(name, blob)
     tampered = verify_bundle(str(bundle), public_key_path=str(tmp_path / "keys" / "pcis_signing.pub"))
     assert tampered["layers"]["snapshot"]["status"] == "fail"
+
+
+def test_audit_snapshot_duplicate_key_fails_verification(tmp_path, monkeypatch):
+    """A repeated confidence key must not verify under last-key-wins."""
+    pytest.importorskip("nacl")
+    monkeypatch.setenv("PCIS_BASE_DIR", str(tmp_path))
+    monkeypatch.setenv("PCIS_KEY_DIR", str(tmp_path / "keys"))
+    data = tmp_path / "data"
+    data.mkdir()
+    tree = {"version": 1, "root_hash": "", "created": kt.now_utc(),
+            "last_updated": kt.now_utc(), "branches": {}}
+    for branch in kt.DEFAULT_BRANCHES:
+        tree["branches"][branch] = {"hash": "", "leaves": []}
+    kt.add_knowledge(tree, "technical", "schema two leaf", source="test", confidence=0.85)
+    _seal(tree)
+    (data / "tree.json").write_text(json.dumps(tree), encoding="utf-8")
+    from signing import generate_keypair, sign_root
+    generate_keypair(key_dir=str(tmp_path / "keys"))
+    sign_root()
+    from audit import create_bundle, verify_bundle
+    import zipfile
+    bundle = tmp_path / "dup.belief.bundle"
+    created = create_bundle(
+        str(data / "tree.json"),
+        str(data / "root_signature.json"),
+        str(data / "missing-journal.jsonl"),
+        str(tmp_path / "keys" / "pcis_signing.pub"),
+        str(bundle),
+    )
+    assert created["ok"], created
+    pub = str(tmp_path / "keys" / "pcis_signing.pub")
+    assert verify_bundle(str(bundle), public_key_path=pub)["layers"]["snapshot"]["status"] == "ok"
+
+    with zipfile.ZipFile(bundle) as zf:
+        lines = zf.read("tree_snapshot.belief.jsonl").decode("utf-8").splitlines()
+        other = {name: zf.read(name) for name in zf.namelist()}
+    assert '"confidence":' in lines[0]
+    # The second confidence is the original value, so a last-key-wins parse
+    # would still recompute the stored hash. Strict parsing must refuse.
+    lines[0] = lines[0].replace('"confidence":', '"confidence":0.01,"confidence":', 1)
+    other["tree_snapshot.belief.jsonl"] = ("\n".join(lines) + "\n").encode("utf-8")
+    with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, blob in other.items():
+            zf.writestr(name, blob)
+    result = verify_bundle(str(bundle), public_key_path=pub)
+    assert result["overall"] == "fail"
+    assert result["layers"]["snapshot"]["status"] == "fail"
+    assert "duplicate JSON key" in result["layers"]["snapshot"]["detail"]
 
 
 def test_audit_still_verifies_a_schema_1_snapshot(tmp_path, monkeypatch):

@@ -8,7 +8,7 @@ Usage:
     pcis show [BRANCH]
     pcis search <query> [--top-k N] [--branch BRANCH]
     pcis root
-    pcis verify [--expect-root HEX] [--checkpoint PATH] [--cert PATH] [--require-anchor]
+    pcis verify [--expect-root HEX] [--checkpoint PATH] [--cert PATH] [--min-hash-schema N] [--require-anchor]
     pcis migrate-hashes
     pcis proof <leaf_id>
     pcis assess <leaf_id>
@@ -317,7 +317,13 @@ def cmd_verify(args):
         sys.exit(1)
 
     expected_roots = []
-    min_hash_schema = None
+    schema_floors = []
+
+    if args.min_hash_schema is not None:
+        if type(args.min_hash_schema) is not int or args.min_hash_schema < 1:
+            print("Error: --min-hash-schema must be a positive integer")
+            sys.exit(2)
+        schema_floors.append(args.min_hash_schema)
 
     if args.expect_root:
         try:
@@ -334,7 +340,7 @@ def cmd_verify(args):
             sys.exit(2)
         expected_roots.append(checkpoint["root_hash"])
         if checkpoint["min_hash_schema"] is not None:
-            min_hash_schema = checkpoint["min_hash_schema"]
+            schema_floors.append(checkpoint["min_hash_schema"])
         if checkpoint["tree_sha256"] is not None:
             if not os.path.exists(tree_path):
                 print("🔴 TAMPERED — checkpoint tree_sha256 set but no tree file to hash")
@@ -359,6 +365,9 @@ def cmd_verify(args):
         sys.exit(1)
 
     expected = expected_roots[0] if expected_roots else None
+    # A checkpoint that omits min_hash_schema does not set a floor. The CLI
+    # flag can impose one, and when both are set the stricter floor wins.
+    min_hash_schema = max(schema_floors) if schema_floors else None
     ok, errors = verify_tree_integrity(
         tree, expected_root=expected, min_hash_schema=min_hash_schema,
     )
@@ -383,7 +392,10 @@ def cmd_verify(args):
 def cmd_migrate_hashes(args):
     """Upgrade schema-1 leaves to hash_schema 2 and recompute roots.
 
-    Does not write a checkpoint. Schema-2 leaves are left in place.
+    The file is strict-loaded (duplicate JSON keys are an error) and
+    ``verify_tree_integrity`` must pass before any leaf is rehashed. Either
+    failure exits non-zero and leaves the file untouched. Does not write a
+    checkpoint. Schema-2 leaves are left in place.
     """
     _set_base_dir(args)
     from knowledge_tree import TREE_FILE, migrate_leaf_hashes, tree_lock
@@ -392,7 +404,7 @@ def cmd_migrate_hashes(args):
         print(f"No tree at {TREE_FILE}")
         sys.exit(1)
     try:
-        with tree_lock() as tree:
+        with tree_lock(strict_json=True) as tree:
             result = migrate_leaf_hashes(tree)
     except ValueError as exc:
         print(f"Error: {exc}")
@@ -1010,6 +1022,16 @@ def main():
         help="Approved-root certificate. Verifies the claim and the tree; claim-only is a failure",
     )
     p.add_argument(
+        "--min-hash-schema",
+        type=int,
+        metavar="N",
+        help=(
+            "Reject leaves whose hash_schema is below N. "
+            "With a checkpoint floor, the stricter of the two applies. "
+            "A checkpoint that omits min_hash_schema does not set a floor on its own"
+        ),
+    )
+    p.add_argument(
         "--require-anchor",
         action="store_true",
         help="Exit 2 unless --expect-root, --checkpoint, or --cert is given",
@@ -1017,7 +1039,7 @@ def main():
 
     sub.add_parser(
         "migrate-hashes",
-        help="Upgrade schema-1 leaves to hash_schema 2 and recompute roots",
+        help="Upgrade a clean schema-1 tree to hash_schema 2 (refuses a tree that does not verify)",
     )
 
     # proof

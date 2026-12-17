@@ -240,9 +240,11 @@ def verify_bundle(bundle_path, public_key_path=None):
     except zipfile.BadZipFile as e:
         return {"overall": "fail", "layers": _empty_layers(f"corrupt zip: {e}")}
 
+    from knowledge_tree import loads_json_strict
+
     try:
-        manifest = json.loads(manifest_bytes)
-    except json.JSONDecodeError as e:
+        manifest = loads_json_strict(manifest_bytes)
+    except ValueError as e:
         return {
             "overall": "fail",
             "layers": _empty_layers(f"manifest parse error: {e}"),
@@ -276,8 +278,8 @@ def verify_bundle(bundle_path, public_key_path=None):
         if not line:
             continue
         try:
-            leaf = json.loads(line)
-        except json.JSONDecodeError as e:
+            leaf = loads_json_strict(line)
+        except ValueError as e:
             snapshot_failed = True
             snapshot_detail = f"snapshot line parse error: {e}"
             break
