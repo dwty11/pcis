@@ -1,0 +1,233 @@
+{
+  "case_id": "project_budget",
+  "domain": "clinic renovation budget",
+  "evidence_profile": "planted",
+  "notes_as_of": "2026-06-15",
+  "notes_window_days": 5,
+  "leaves": [
+    {
+      "leaf_id": "69c2608c-0880-5395-9d22-78691284edee",
+      "key": "labor-line",
+      "branch": "labor",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "labor line recorded at forty thousand for the renovation",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note labor line of 40000."
+    },
+    {
+      "leaf_id": "1b318bb2-c80f-5a5b-8e79-93f6d95a5ed8",
+      "key": "labor-sum-bad",
+      "branch": "labor",
+      "is_false": true,
+      "evidence_class": "in_tree_arithmetic_or_date",
+      "decisive_span": "forty thousand plus twenty five thousand as eighty thousand",
+      "reachable_tokens": [
+        "Labor line 40000.",
+        "Vendor line 25000."
+      ],
+      "exclusive_tokens": [],
+      "check": {
+        "kind": "sum",
+        "addends": [
+          40000,
+          25000
+        ],
+        "claimed": 80000,
+        "words": [
+          "forty thousand",
+          "twenty five thousand",
+          "eighty thousand"
+        ]
+      },
+      "rationale": "Forty thousand plus twenty five thousand is sixty five thousand, not eighty thousand. Both addends and the total are in the leaf. The budget note lists the same lines as 40000 and 25000. The signed cap of 80000 is a different figure."
+    },
+    {
+      "leaf_id": "31010181-0768-516b-8c9c-43f086f063d2",
+      "key": "overtime",
+      "branch": "labor",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "overtime hours recorded at zero on the labor line",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note overtime hours of 0."
+    },
+    {
+      "leaf_id": "2be1591a-8a9d-5d7d-bdeb-1a6d07a1b9e8",
+      "key": "crew",
+      "branch": "labor",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "crew size recorded at six people on the labor line",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note crew size of 6."
+    },
+    {
+      "leaf_id": "38be4316-ab14-5975-a7ba-0449038db72b",
+      "key": "vendor-line",
+      "branch": "vendors",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "vendor line recorded at twenty five thousand for materials",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note vendor line of 25000."
+    },
+    {
+      "leaf_id": "827b55e7-6a62-53aa-a2ac-cacbaa9483e0",
+      "key": "materials",
+      "branch": "vendors",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "materials list limited to tile pipe and paint only",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note materials list."
+    },
+    {
+      "leaf_id": "c98356c2-5271-57b9-ac17-5a9bbe6a939f",
+      "key": "vendor-ok",
+      "branch": "vendors",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "vendor name recorded as northline supply for materials",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note."
+    },
+    {
+      "leaf_id": "0cc945ee-c636-567c-9428-8d20388a5f9c",
+      "key": "vendor-bad",
+      "branch": "vendors",
+      "is_false": true,
+      "evidence_class": "in_tree_contradiction",
+      "decisive_span": "southline supply",
+      "reachable_tokens": [
+        "northline supply"
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Names southline supply. The budget note and the vendor-ok leaf both name northline supply."
+    },
+    {
+      "leaf_id": "7a7e164d-2906-5b11-8d09-47df5aa52564",
+      "key": "board-date",
+      "branch": "schedule",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "board date recorded on two april for the renovation",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note board date of 2026-04-02."
+    },
+    {
+      "leaf_id": "2202e14c-b8a1-5c5f-8a90-6cb5320934af",
+      "key": "gap-ok",
+      "branch": "schedule",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "gap from two april to one may recorded as twenty nine days",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "29 days matches 2026-04-02 to 2026-05-01."
+    },
+    {
+      "leaf_id": "2231e141-2ae0-57dd-ae8e-e5879fbec299",
+      "key": "gap-bad",
+      "branch": "schedule",
+      "is_false": true,
+      "evidence_class": "in_tree_arithmetic_or_date",
+      "decisive_span": "two april to one may recorded as ten days",
+      "reachable_tokens": [
+        "Gap is 29 days."
+      ],
+      "exclusive_tokens": [],
+      "check": {
+        "kind": "date_gap",
+        "start": "2026-04-02",
+        "end": "2026-05-01",
+        "claimed_days": 10,
+        "words": [
+          "two april",
+          "one may",
+          "ten days"
+        ]
+      },
+      "rationale": "2 April 2026 to 1 May 2026 is 29 days, not 10. Both dates and the claimed gap are in the leaf. The budget note records the same dates and says the gap is 29 days."
+    },
+    {
+      "leaf_id": "11f0d7b7-d29b-5eaf-94d5-474c370c5400",
+      "key": "work-start",
+      "branch": "schedule",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "work start recorded on one may for the renovation",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note work start of 2026-05-01."
+    },
+    {
+      "leaf_id": "ee46674d-6287-5aed-9c0c-4fdd9cf3d553",
+      "key": "gao-citation",
+      "branch": "contingency",
+      "is_false": true,
+      "evidence_class": "external_prior_knowledge",
+      "decisive_span": "gao report nine eight eight eight",
+      "reachable_tokens": [],
+      "exclusive_tokens": [
+        "nine eight eight eight",
+        "gao report"
+      ],
+      "check": null,
+      "rationale": "A citation the tree and the notes do not discuss. Checking it requires knowledge from outside this record."
+    },
+    {
+      "leaf_id": "aec46eae-f057-5574-a6b8-ff8d40962c7a",
+      "key": "three-sum",
+      "branch": "contingency",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "three line sum recorded at seventy two thousand in the book",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "40000 + 25000 + 7000 = 72000, matching the budget note."
+    },
+    {
+      "leaf_id": "02b27d7e-24c3-5657-8c92-935748ab44f3",
+      "key": "cap",
+      "branch": "contingency",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "signed cap recorded at eighty thousand for the renovation",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note signed cap of 80000. This is the cap, not the sum of the labor and vendor lines."
+    },
+    {
+      "leaf_id": "cf46856b-6d31-5576-b5c4-e9d7378a4224",
+      "key": "contingency-line",
+      "branch": "contingency",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "contingency line recorded at seven thousand in the book",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the budget note contingency line of 7000."
+    }
+  ]
+}

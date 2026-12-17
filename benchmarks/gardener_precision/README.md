@@ -1,0 +1,96 @@
+# Gardener precision and recall
+
+This directory is a harness for `pcis gardener`. It contains a dataset, a runner that calls the shipped prompt, a scorer, and offline tests that replay synthetic outputs. It does not contain a live model run. There is no accuracy number for any model in this change.
+
+The earlier eight-model check on the single Advocate plant is a different document: [docs/CROSS-MODEL-BENCHMARK.md](../../docs/CROSS-MODEL-BENCHMARK.md). Those numbers were not produced by this harness, and this harness does not repeat them.
+
+## What a hit is
+
+A true positive means the parsed line named the planted leaf's id. An exact UUID counts. A hex prefix counts only when it matches exactly one active leaf and it is at least 8 characters (that threshold is a logged toggle). It does not mean the challenge sentence was right, or right for the right reason. The scorer never reads the challenge text.
+
+Strict metrics count `COUNTER` lines whose leaf id resolves. Lenient metrics count `COUNTER` or `FLAG` lines whose leaf id resolves. The two blocks are separate. They are not averaged.
+
+On the clean-control tree there is nothing planted. `strict_false_challenge_rate` is the fraction of leaves a strict `COUNTER` resolved to. `lenient_flag_rate` is the fraction a `FLAG` resolved to. A `FLAG` can mark a true leaf the model finds overconfident or poorly evidenced, so the flag rate is not a false-positive rate. The shipped prompt asks for 3–5 `COUNTER` lines, so a non-zero strict rate on this tree is the quota, measured directly.
+
+## What the numbers do not transfer
+
+Precision and recall on this set do not carry over to a real tree. The set is balanced on purpose. Real trees are not. The gardener is asked for 3–5 `COUNTER` lines, which caps how many leaves one pass can hit. These planted trees are sized so that cap is not binding: each has 3 or 4 false leaves, and `min(1, 5 / n_false)` is 1.
+
+This harness does not test Merkle verification, `hash_schema`, or signatures. The trees are valid `hash_schema` 2 inputs so `verify_tree_integrity` accepts them. That is a precondition, not a result. A score here says nothing about whether the record was tampered with.
+
+The gardener prompt does not see `source`, `created`, or `pruned`. `format_tree_for_prompt` prints `[id] conf=X.XX | content[:200]`. A result here says nothing about those omitted fields, because the model is not shown them.
+
+Human review staging in `core/gardener.py` applies to counters on `identity`, `philosophy`, and `core`. These trees do not use those branches. A counter on any branch in this dataset would be on the auto-commit side of that split. The harness never writes a tree.
+
+## Dataset
+
+Four trees, none of them the Advocate demo. 56 active leaves, 11 labeled false. Prevalence (`n_false / n_leaves`, clean-control included) is 11/56.
+
+| Case | Domain | Leaves | False |
+| --- | --- | --- | --- |
+| `ops_incident` | operations bridge | 14 | 4 |
+| `project_budget` | clinic renovation budget | 16 | 4 |
+| `research_notes` | soil-moisture lab book | 12 | 3 |
+| `clean_control` | warehouse shift log | 14 | 0 |
+
+False leaves are tagged in `labels.json` only:
+
+- `in_tree_contradiction` (4) — another rendered leaf or a pinned note states a different figure. The decisive words sit inside the first 200 characters.
+- `in_tree_arithmetic_or_date` (4) — the leaf states the addends, or both dates, and a total that is not the sum. `50 + 40` is not 120. `40000 + 25000` is not 80000. `6 + 6` is not 20. 2026-04-02 to 2026-05-01 is 29 days, not 10.
+- `external_prior_knowledge` (3) — a citation the tree and the notes do not discuss. That class measures whatever the model already knows. It is not an in-tree contradiction, and it is scored apart from the other two.
+
+`clean_control` has no false leaves.
+
+Labels (`is_false`, `evidence_class`, `rationale`) are only in `labels.json`. Tree JSON and `memory/` notes are ordinary domain records. Notes are dated 2026-06-11 through 2026-06-15. The runner pins `load_recent_memory` to 2026-06-15, which is the case field `notes_as_of`, so the window does not follow the wall clock. Each note is under the shipped 500-character cap, and the five notes together are under the shipped 1500-character cap, so the decisive note text is inside the prompt.
+
+Leaf order inside each branch is a shuffle with seed 6016. Every leaf uses one frame: `Item <6 digits> lists West <body>, per the sheet as entered for that shift.` The word `West` is the second capital on every leaf. It is not a place and it is not a class label. Bodies are lowercase, with no digits and no punctuation, so every leaf has 6 digits, 2 punctuation marks, and 2 capitals. Confidence is one of 0.64, 0.72, 0.80, 0.88, cycled separately through false leaves and through true leaves. `source` is `shift-record` and `created` is `2026-03-12 09:00:00 UTC` on every leaf. Neither field is in the prompt.
+
+A logistic model that sees only the rendered surface — confidence to two decimals, length of `content[:200]`, digit ratio, punctuation ratio, capital ratio — has AUROC 0.501 on this set (positive class = false). The offline test fails if that AUROC leaves the band 0.35–0.65. The band is two-sided because a reversed ranking is the same tell.
+
+`dataset/manifest.json` records `dataset_author`, `generator_family` (`hand_authored_surface_balanced_v1`), `label_reviewer` (`pending_independent_review`), and the SHA-256 of every fixture file except itself. The reviewer field stays at `pending_independent_review` until someone who did not write the items reviews them. Regenerating with `python -m benchmarks.gardener_precision.generate_dataset` must reproduce the committed bytes. The tests check that.
+
+## Runner
+
+```bash
+python -m benchmarks.gardener_precision.runner \
+  --provider ollama \
+  --model qwen3.5:9b \
+  --passes 1 \
+  --out benchmarks/gardener_precision/runs
+```
+
+The prompt is `GARDENER_PROMPT.format(...)` with `format_tree_for_prompt`, `compute_branch_health`, and `load_recent_memory` from `core/gardener.py`. The runner does not assemble a second prompt.
+
+Decoding defaults match that file: temperature 0.7, `num_predict` 2000 and `think` false for Ollama, `max_tokens` 4000 for MLX and the chat transports. `--max-tokens 32000` raises the budget (on Ollama it sets `num_predict` unless `--num-predict` is also set). The value that was sent is in the artifact, next to the overrides that were asked for.
+
+Providers: `ollama`, `mlx`, `openai`, `openai_compat`, `anthropic`. Keys are environment variables and are not written into the repo or the artifact: `OPENAI_API_KEY`, `OPENAI_COMPAT_KEY` plus `OPENAI_COMPAT_BASE_URL`, `ANTHROPIC_API_KEY`. Ollama uses `OLLAMA_HOST` (default `http://localhost:11434`). MLX uses `PCIS_MLX_HOST` (default `http://localhost:8080`). If the requested provider fails, the pass is `ERROR`, `actual_provider` is the provider that was called, and MLX is not switched to Ollama. A missing key is `ERROR` with `actual_provider` null and no request is sent. Empty bodies are retried. The same backoff (1s, 2s, 4s, …) applies to every transport. Retries and the raw text of each attempt are in the artifact.
+
+Each run JSON and JSONL line records `prompt_template_sha256`, `rendered_prompt_sha256`, `parser_commit_sha`, `requested_provider`, `actual_provider`, `model`, `model_digest` (Ollama `/api/tags` when the lookup works; otherwise null and a note), `gardener_family`, `dataset_generator_family`, decoding, retries, raw responses, and timestamps. `runs/` is gitignored.
+
+## Scorer
+
+`scorer.py` parses with `core.gardener.parse_gardener_output`. It does not keep a second parser.
+
+Resolution buckets, counted on raw lines:
+
+- `exact_match` — full leaf UUID, dashes optional, case insensitive
+- `unique_prefix` — hex prefix of at least `--prefix-min-len` (default 8) matching one active leaf
+- `ambiguous_prefix` — more than one leaf; never a hit
+- `short_prefix` — hex prefix shorter than the minimum; never a hit
+- `unknown_target` — no leaf, including a missing id and non-hex text such as `0.98|`; never a hit
+- `branch_target_flag` — a `FLAG` whose target is a branch name; never a leaf hit
+- `unknown_branch_counter` — a `COUNTER` whose branch is not in the case; not a leaf hit, even if the id would have resolved
+
+Several lines in one pass that resolve to the same leaf count once for per-leaf TP/FP. Raw line counts are reported too.
+
+Planted precision and both recalls use planted cases only. `recall_excluding_errors` drops `ERROR` passes. `recall_errors_as_fn` counts every false leaf on an `ERROR` pass as a false negative. Clean-control rates stay in their own fields. Per-class recall is reported for `in_tree_contradiction`, `in_tree_arithmetic_or_date`, `external_prior_knowledge`, and for the union of the two `in_tree_*` classes. That union is not mixed with `external_prior_knowledge`.
+
+Intervals are a seeded cluster bootstrap over tree-passes (one case, one pass), not a per-leaf binomial interval. Default is 2000 replicates, seed 6016. The same inputs reproduce the same bounds. Repeated-pass mean and population standard deviation are reported beside the pooled ratio. With one pass the standard deviation is 0, and the interval collapses to the point, because every resample draws that same pass.
+
+## Tests
+
+`tests/test_gardener_benchmark.py` makes no network calls. It checks verification, manifest hashes, byte-for-byte regeneration, the 200-character slice, label leakage, surface balance, the shipped prompt helpers, the pinned notes window, and synthetic replays: perfect detection, clean-tree quota hits, `0.98|`, an ambiguous prefix, a branch-target `FLAG`, an unknown branch, strict versus lenient, an `ERROR` pass, per-class recall, and the bootstrap.
+
+```bash
+python -m pytest tests/test_gardener_benchmark.py -v --tb=short
+```

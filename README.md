@@ -134,6 +134,8 @@ When an automated decision faces external audit — SR 11-7, GDPR Art. 22, the E
 - [ARCHITECTURE.md](ARCHITECTURE.md) — how it's built
 - [ROADMAP.md](ROADMAP.md) — what's in v1 and what's next
 - [demo/advocate-demo/README.md](demo/advocate-demo/README.md) — the Advocate Demo, step by step
+- [benchmarks/gardener_precision/README.md](benchmarks/gardener_precision/README.md) — precision/recall harness for `pcis gardener`: dataset, runner, scorer, and offline replay tests. No live accuracy number is included.
+- [docs/CROSS-MODEL-BENCHMARK.md](docs/CROSS-MODEL-BENCHMARK.md) — an earlier eight-model check on the single Advocate plant, and the corrections to that check
 - [agent-plugin/](agent-plugin/) and [skills/](skills/) — agent integration interfaces (working, not yet used by a third-party agent); [LangChain adapter](adapters/langchain_memory.py)
 
 ## Requirements

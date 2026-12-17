@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "created": "2026-06-15 12:00:00 UTC",
+  "last_updated": "2026-06-15 12:00:00 UTC",
+  "instance": "ops_incident",
+  "branches": {
+    "comms": {
+      "hash": "c690887dd33549bc6bb969e4057efa95ebdae715488643519ea5a3f99119346b",
+      "leaves": [
+        {
+          "id": "1bf0b48c-a325-5c1e-9729-50cdac7524e0",
+          "content": "Item 310027 lists West no count revision was filed after the bridge had closed, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "481abc5d3b5ae9401e4e3a060c458612f6691846cce8aee9dee7310ab6a39e82"
+        },
+        {
+          "id": "03a0ab5f-60ef-5ea8-b1e4-fd7d1c52f0da",
+          "content": "Item 310020 lists West nist publication nine nine nine nine on a hash collision, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "37da56a1719bb7931bf1a16f83c66dad823db455ae4ffd9d4cc41888f021ea67"
+        },
+        {
+          "id": "a013ea4a-092d-50f1-81e3-bb8382d1e570",
+          "content": "Item 310036 lists West secondary on call stayed on backup during the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "1f7b0f88703c5460eaa0d0a58791b0068c0994f3c8e81b803b5f308fc7b68def"
+        },
+        {
+          "id": "cc656d2d-5e58-5b2e-91dc-1c65da238f0a",
+          "content": "Item 310001 lists West fault budget for the week stayed unchanged on the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "f44f579cdd88a895eba95f7307a08c0b691adcb1702716a083a20d7d93e6263b"
+        },
+        {
+          "id": "af7a3867-e828-5f49-9fd9-2c6654542334",
+          "content": "Item 310051 lists West mitigation was a rollback and not a forward code change, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "b6118684e27ef04ad05d1ba7edb586e1970452b843628fbe7048b55b194d3e3d"
+        }
+      ]
+    },
+    "impact": {
+      "hash": "2a23596dad4d4a6be7496cc0f11b8748b9a7b85de58acc8eb89d0476ae7315d3",
+      "leaves": [
+        {
+          "id": "b6966e51-9833-58f2-b01f-a3fcc9f91cce",
+          "content": "Item 310005 lists West impact region recorded as west only during the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "20131e7f401b8a5f3a9a09194fc330e65c1b0106663dd5e5f879280c65009e5b"
+        },
+        {
+          "id": "c92d9ea5-92bc-5ee2-accb-2f9640c609c1",
+          "content": "Item 310025 lists West buyer impact at eighty six during the recorded bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "7c80fdd25c78ef4d67d620e65511816b9dd08d07cc63c782059b2cee9f93ebe1"
+        },
+        {
+          "id": "8cf7f0b3-ca28-59a1-a869-cba87ac7d220",
+          "content": "Item 310042 lists West buyer impact at one thousand two hundred during the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "b843321dbe8d8534cf984a60e9b50a393985699ff2c3130f3da452e495e0e6cb"
+        }
+      ]
+    },
+    "response": {
+      "hash": "b78e89bfda961983bc8eeab4257588403ee6f7c2ecb2efb49ba28a23fcf43742",
+      "leaves": [
+        {
+          "id": "d12af277-af47-5138-9859-be2ccc6a820e",
+          "content": "Item 310032 lists West affected service recorded as checkout api on the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "fd8d94d68d0b54de12fe98169ee9fac4ceeb48f1eb0ffdb0ac1eabf33db7ffb7"
+        },
+        {
+          "id": "d490f942-5078-5c5c-9bd4-5584615dc546",
+          "content": "Item 310034 lists West page sent to the primary on call during the bridge night, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "bafa965f7365fa87cdd961328918804bb4d6e20737aa712d6721b6f7da86fda7"
+        },
+        {
+          "id": "13d58b2c-4706-50fa-8ce3-000f857d970f",
+          "content": "Item 310004 lists West mitigation recorded as a rollback of build four one eight, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "af5f3a1c23d22e7e224508c2c4083093d6fa60d538c2d6012ec964062816f8d4"
+        },
+        {
+          "id": "9f3794ba-05b2-5e74-b27c-0b7da6834655",
+          "content": "Item 310014 lists West affected service recorded as billing api on the bridge, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "6fb2102e7247c14e53bc087caa28bd2b12515ec5aacf5b067af074395bc46532"
+        }
+      ]
+    },
+    "timeline": {
+      "hash": "523b915b0fd7b53154dbfd231017629e19429784c3f76abc42baf0479a1d3183",
+      "leaves": [
+        {
+          "id": "039a2023-1b6e-5a30-bd06-340ebff8d55a",
+          "content": "Item 310043 lists West fifty plus forty minutes totaled as one hundred twenty, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "aa18486374c2c2a13744a80838f99cbfbb4217fdb8248aae2488d87a639c3781"
+        },
+        {
+          "id": "0c3d3297-6fb7-52ea-84ef-13e720579c22",
+          "content": "Item 310050 lists West elapsed span of ninety minutes from nine ten to ten forty, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "0b206ce1f543c318df7d328d58dc28491a864b49220926c260f8c09dd6e46aa8"
+        }
+      ]
+    }
+  },
+  "root_hash": "e766e1dbc2650aa9daa2e15d179c0942438e908227c37bf01a8d2704f23bcfbc"
+}

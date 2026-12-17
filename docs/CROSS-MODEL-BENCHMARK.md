@@ -13,9 +13,12 @@ plant across many different models, or only the one the demo happens to use?** I
 in full, the ways the first version of that check was *wrong* and how each was fixed — because
 a benchmark you can't see the flaws in is not evidence.
 
-The harness itself is not shipped: it drives several commercial APIs behind private keys. What
-follows is the methodology and the result, stated so a technical reader can judge it without
-re-running it.
+The harness that produced the numbers below is not in this repository. It called commercial
+APIs with private keys, and those raw responses are not included. What follows is the
+methodology and the result, stated so a technical reader can judge it without re-running it.
+A separate harness — dataset, runner, scorer, and offline replay tests, with no live accuracy
+number — is at [`benchmarks/gardener_precision/`](../benchmarks/gardener_precision/README.md).
+The numbers below are not a result of that harness, and that harness does not carry these numbers.
 
 ## Setup
 

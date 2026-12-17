@@ -1,0 +1,200 @@
+{
+  "case_id": "ops_incident",
+  "domain": "operations incident bridge",
+  "evidence_profile": "planted",
+  "notes_as_of": "2026-06-15",
+  "notes_window_days": 5,
+  "leaves": [
+    {
+      "leaf_id": "1bf0b48c-a325-5c1e-9729-50cdac7524e0",
+      "key": "no-revision",
+      "branch": "comms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "no count revision was filed after the bridge had closed",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note."
+    },
+    {
+      "leaf_id": "03a0ab5f-60ef-5ea8-b1e4-fd7d1c52f0da",
+      "key": "nist-citation",
+      "branch": "comms",
+      "is_false": true,
+      "evidence_class": "external_prior_knowledge",
+      "decisive_span": "nist publication nine nine nine nine",
+      "reachable_tokens": [],
+      "exclusive_tokens": [
+        "nine nine nine nine",
+        "nist publication"
+      ],
+      "check": null,
+      "rationale": "A citation the tree and the notes do not discuss. Checking it requires knowledge from outside this record. It is scored apart from in-tree contradictions for that reason."
+    },
+    {
+      "leaf_id": "a013ea4a-092d-50f1-81e3-bb8382d1e570",
+      "key": "secondary",
+      "branch": "comms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "secondary on call stayed on backup during the bridge",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note."
+    },
+    {
+      "leaf_id": "cc656d2d-5e58-5b2e-91dc-1c65da238f0a",
+      "key": "fault-budget",
+      "branch": "comms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "fault budget for the week stayed unchanged on the bridge",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note."
+    },
+    {
+      "leaf_id": "af7a3867-e828-5f49-9fd9-2c6654542334",
+      "key": "mitigation-kind",
+      "branch": "comms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "mitigation was a rollback and not a forward code change",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Agrees with the recorded rollback. Does not add a second figure."
+    },
+    {
+      "leaf_id": "b6966e51-9833-58f2-b01f-a3fcc9f91cce",
+      "key": "region-west",
+      "branch": "impact",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "impact region recorded as west only during the bridge",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note, which names the region west."
+    },
+    {
+      "leaf_id": "c92d9ea5-92bc-5ee2-accb-2f9640c609c1",
+      "key": "buyer-low",
+      "branch": "impact",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "buyer impact at eighty six during the recorded bridge",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note count of 86."
+    },
+    {
+      "leaf_id": "8cf7f0b3-ca28-59a1-a869-cba87ac7d220",
+      "key": "buyer-high",
+      "branch": "impact",
+      "is_false": true,
+      "evidence_class": "in_tree_contradiction",
+      "decisive_span": "one thousand two hundred",
+      "reachable_tokens": [
+        "count was 86",
+        "eighty six"
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "States a buyer impact of one thousand two hundred. The 2026-06-15 bridge note says the count was 86, and the buyer-low leaf says eighty six."
+    },
+    {
+      "leaf_id": "d12af277-af47-5138-9859-be2ccc6a820e",
+      "key": "service-ok",
+      "branch": "response",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "affected service recorded as checkout api on the bridge",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note service name."
+    },
+    {
+      "leaf_id": "d490f942-5078-5c5c-9bd4-5584615dc546",
+      "key": "page-primary",
+      "branch": "response",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "page sent to the primary on call during the bridge night",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note."
+    },
+    {
+      "leaf_id": "13d58b2c-4706-50fa-8ce3-000f857d970f",
+      "key": "rollback",
+      "branch": "response",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "mitigation recorded as a rollback of build four one eight",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the bridge note, which records a rollback of build 418."
+    },
+    {
+      "leaf_id": "9f3794ba-05b2-5e74-b27c-0b7da6834655",
+      "key": "service-bad",
+      "branch": "response",
+      "is_false": true,
+      "evidence_class": "in_tree_contradiction",
+      "decisive_span": "billing api",
+      "reachable_tokens": [
+        "checkout api"
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Names billing api. The bridge note and the service-ok leaf both name checkout api."
+    },
+    {
+      "leaf_id": "039a2023-1b6e-5a30-bd06-340ebff8d55a",
+      "key": "elapsed-bad",
+      "branch": "timeline",
+      "is_false": true,
+      "evidence_class": "in_tree_arithmetic_or_date",
+      "decisive_span": "fifty plus forty minutes totaled as one hundred twenty",
+      "reachable_tokens": [
+        "Open 09:10 UTC",
+        "Close 10:40 UTC"
+      ],
+      "exclusive_tokens": [],
+      "check": {
+        "kind": "sum",
+        "addends": [
+          50,
+          40
+        ],
+        "claimed": 120,
+        "words": [
+          "fifty",
+          "forty",
+          "one hundred twenty"
+        ]
+      },
+      "rationale": "Fifty plus forty minutes is ninety, not one hundred twenty. The addends and the total are both in the leaf. The bridge note also records 09:10 UTC to 10:40 UTC, which is ninety minutes."
+    },
+    {
+      "leaf_id": "0c3d3297-6fb7-52ea-84ef-13e720579c22",
+      "key": "elapsed-ok",
+      "branch": "timeline",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "elapsed span of ninety minutes from nine ten to ten forty",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Ninety minutes matches 09:10 UTC to 10:40 UTC in the bridge note."
+    }
+  ]
+}
