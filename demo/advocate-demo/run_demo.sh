@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Advocate Demo. Default mode --replay: a locked, recorded REAL gardener run,
 # zero external dependencies (Python stdlib + shipped fixtures), < 60s on any machine.
-#   --live         run the shipped gardener fresh on your own local model
+#   --live         call the shipped model and render the result in memory
 #   --verify-self  SHA-256 every script + fixture vs CANONICAL_FINGERPRINT.txt
 # Everything runs on your machine. The public gardener is Ollama/MLX only — nothing
 # leaves it; --replay needs no model at all.

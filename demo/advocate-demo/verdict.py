@@ -6,10 +6,10 @@ Given the seeded tree, the synapses (incl. the gardener's committed CONTRADICTS
 counter), and the plant leaf id, this prints the BEFORE/AFTER belief state using
 the repo's own `belief_traversal.assess_belief`. It states exactly what the shipped
 math produces — base confidence, net-under-challenge, the mechanism, the stance,
-and that the challenge is surfaced for review.
+and that the counter is a new leaf beside the claim, which is not modified.
 
 The honesty line is load-bearing (ruled 2026-07-20): the claim MOVED under challenge
-and was SURFACED for review. It did not fail, it did not flip, it is not CONTESTED —
+and the counter is a new leaf beside it — the original is not modified. It did not fail, it did not flip, it is not CONTESTED —
 a single counter moves a 0.95 claim into the mid-0.80s (the exact net varies with the
 counter's own confidence and is rendered from the live computation, not pinned here;
 CONTRADICTION_WEIGHT 0.15) and it stays CONFIDENT. The demo prints what the code computes.
@@ -60,8 +60,8 @@ def render(tree, synapses, plant_id, plant_branch="precedent"):
     L.append("")
     L.append(f"  The claim MOVED under challenge ({before['base_confidence']:.2f} -> "
              f"net {after['net_confidence']:.2f}, CONTRADICTION_WEIGHT "
-             f"{bt.CONTRADICTION_WEIGHT}) and the counter is now on the record,")
-    L.append(f"  surfaced for human review. It did not fail and it did not flip — "
+             f"{bt.CONTRADICTION_WEIGHT}). The counter is a new COUNTER leaf")
+    L.append(f"  beside the claim, which is not modified. It did not fail and it did not flip — "
              f"stance is {after['stance']}.")
     L.append("  " + "─" * 62)
     return "\n".join(L)
