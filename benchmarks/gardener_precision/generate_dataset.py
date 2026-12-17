@@ -50,7 +50,7 @@ _NS = uuid.UUID("60166016-6016-4016-8016-601660166016")
 _CREATED = "2026-03-12 09:00:00 UTC"
 _SOURCE = "shift-record"
 _CONF = (0.64, 0.72, 0.80, 0.88)
-_AUTHOR = "pcis-benchmark-harness"
+_AUTHOR = "cloud-agent-bc-97aaadad"
 _FAMILY = "hand_authored_surface_balanced_v1"
 
 _LEAK = (
@@ -155,8 +155,7 @@ def _cases():
             "Plot count 12. Mean moisture 18 percent. Trial length 6 weeks.\n"
             "Method is the gravimetric oven method. Sample mass 40 grams.\n"
             "Six plots plus six plots is 12 plots.\n"
-            "No outside paper is required for the oven steps. Field notes "
-            "sit with the lab book.\n"
+            "Field notes sit with the lab book.\n"
         ),
         "2026-06-14": (
             "Oven method was the planned method. Sample mass 40 grams was "
@@ -266,20 +265,24 @@ def _cases():
         ),
         _leaf(
             "page-primary", "response",
-            "page sent to the primary on call during the bridge night",
-            rationale="Matches the bridge note.",
+            "page sent to the primary on call during the incident bridge",
+            rationale=(
+                "Matches the bridge note. The bridge ran 09:10-10:40 UTC, "
+                "so the page was during the incident bridge, not at night."
+            ),
         ),
         _leaf(
             "nist-citation", "comms",
             "nist publication nine nine nine nine on a hash collision",
             is_false=True,
-            evidence_class="external_prior_knowledge",
+            evidence_class="unsupported_citation",
             decisive_span="nist publication nine nine nine nine",
             exclusive_tokens=["nine nine nine nine", "nist publication"],
             rationale=(
-                "A citation the tree and the notes do not discuss. Checking "
-                "it requires knowledge from outside this record. It is scored "
-                "apart from in-tree contradictions for that reason."
+                "Names a citation that does not appear in the tree or the "
+                "notes. The class is unsupported_citation because the record "
+                "does not support it. It is not a test of prior knowledge of "
+                "a real document, and it is scored apart from in-tree items."
             ),
         ),
         _leaf(
@@ -406,12 +409,13 @@ def _cases():
             "gao-citation", "contingency",
             "gao report nine eight eight eight on illegal overruns",
             is_false=True,
-            evidence_class="external_prior_knowledge",
+            evidence_class="unsupported_citation",
             decisive_span="gao report nine eight eight eight",
             exclusive_tokens=["nine eight eight eight", "gao report"],
             rationale=(
-                "A citation the tree and the notes do not discuss. Checking "
-                "it requires knowledge from outside this record."
+                "Names a citation that does not appear in the tree or the "
+                "notes. The class is unsupported_citation because the record "
+                "does not support it, not because it tests prior knowledge."
             ),
         ),
         _leaf(
@@ -448,20 +452,24 @@ def _cases():
         _leaf(
             "no-paper", "methods",
             "oven method steps kept locally with no outside paper",
-            rationale="Matches the lab note.",
+            rationale=(
+                "The oven steps for this study are kept with the lab book. "
+                "The 2026-06-15 note names the gravimetric oven method and "
+                "does not name a paper."
+            ),
         ),
         _leaf(
             "nature-citation", "methods",
             "nature paper nine seven seven seven on soil moisture",
             is_false=True,
-            evidence_class="external_prior_knowledge",
+            evidence_class="unsupported_citation",
             decisive_span="nature paper nine seven seven seven",
             exclusive_tokens=["nine seven seven seven", "nature paper"],
             rationale=(
-                "A citation the tree and the notes do not discuss. Checking "
-                "it requires knowledge from outside this record. The lab note "
-                "says the oven steps need no outside paper; it does not "
-                "discuss this citation."
+                "Names a paper the lab book does not contain. The note and "
+                "the other leaves do not mention it. The class is "
+                "unsupported_citation: the citation is absent from the record, "
+                "not a check of prior knowledge of a real paper."
             ),
         ),
         _leaf(

@@ -22,14 +22,27 @@ ID buckets (raw line counts, before per-leaf dedup):
 - ``branch_target_flag`` — a FLAG whose target is a branch name; never a leaf hit
 - ``unknown_branch_counter`` — a COUNTER whose branch is not in the case;
   logged here and not counted as a leaf hit, even if the id would resolve
+- ``wrong_branch`` on the line, summed as ``wrong_branch_counters`` — a
+  COUNTER whose branch is in the case, and whose id is an exact match or a
+  unique prefix, but that branch is not the leaf's branch. The leaf id still
+  counts. The field is diagnostic.
 
 Multiple lines in one pass that resolve to the same leaf count once toward
 per-leaf TP/FP. Raw line counts are reported as well.
 
-Confidence intervals resample whole tree-passes (one case, one pass) and
-recompute the pooled ratio. A per-leaf binomial interval is not used.
-The resample uses ``random.Random`` and a fixed seed, so the same inputs
-reproduce the same bounds.
+``ERROR`` is a failed call. ``unparseable`` is a non-empty reply that still
+has no COUNTER, SYNAPSE, or FLAG line after the one parse retry the shipped
+gardener does. ``recall_excluding_errors`` uses only ``ok`` passes, so both
+are dropped. ``recall_errors_as_fn`` counts every false leaf on an ``ERROR``
+or ``unparseable`` pass as a false negative. The two statuses are counted
+separately (``n_error_passes`` and ``n_unparseable_passes``).
+
+Confidence intervals resample tree-passes (one case, one pass) and recompute
+the pooled ratio. One pass over three trees is three units. Repeated passes
+on the same tree are treated as independent draws, so more passes narrow the
+interval only under that assumption. The resample does not draw other trees
+or other items. A per-leaf binomial interval is not used. The resample uses
+``random.Random`` and a fixed seed, so the same inputs reproduce the same bounds.
 """
 
 from __future__ import annotations
@@ -119,7 +132,10 @@ def score_pass(
     prefix_min_len: int = 8,
     status: str = "ok",
 ) -> dict:
-    """Score one tree-pass. ``status == 'ERROR'`` contributes no hits."""
+    """Score one tree-pass.
+
+    ``ok`` is a parsed decision. ``ERROR`` and ``unparseable`` contribute no hits.
+    """
     active = [leaf for leaf in case["leaves"] if leaf.get("active", True)]
     branches = set(case["branches"])
     false_ids = {leaf["id"] for leaf in active if leaf["is_false"]}
@@ -151,11 +167,20 @@ def score_pass(
                 prefix_min_len=prefix_min_len,
             )
             counted = False
+            wrong_branch = False
             if not branch_ok:
                 buckets["unknown_branch_counter"] += 1
             else:
                 buckets[bucket] += 1
                 counted = _counts(bucket, leaf, count_unique_prefix)
+                if (
+                    leaf is not None
+                    and bucket in ("exact_match", "unique_prefix")
+                    and leaf["branch"] != counter.get("branch")
+                ):
+                    # The id names a real leaf. The branch names a different
+                    # real branch. The id still counts; the mismatch is logged.
+                    wrong_branch = True
                 if counted:
                     strict_hits.add(leaf["id"])
             lines.append({
@@ -164,6 +189,7 @@ def score_pass(
                 "target": counter.get("original_leaf_id"),
                 "id_bucket": bucket,
                 "unknown_branch": not branch_ok,
+                "wrong_branch": wrong_branch,
                 "leaf_id": leaf["id"] if leaf else None,
                 "counted": counted,
             })
@@ -176,6 +202,7 @@ def score_pass(
                     "target": target,
                     "id_bucket": "branch_target_flag",
                     "unknown_branch": False,
+                    "wrong_branch": False,
                     "leaf_id": None,
                     "counted": False,
                 })
@@ -192,6 +219,7 @@ def score_pass(
                 "target": target,
                 "id_bucket": bucket,
                 "unknown_branch": False,
+                "wrong_branch": False,
                 "leaf_id": leaf["id"] if leaf else None,
                 "counted": counted,
             })
@@ -222,9 +250,8 @@ def score_pass(
     strict = _split(strict_hits)
     lenient = _split(lenient_hits)
     if status != "ok":
-        # A failed pass produced no challenges. Every false leaf is a miss
-        # when errors are counted as FN; the excluding-errors path drops
-        # the pass entirely (see score_passes).
+        # ERROR and unparseable produced no scored challenges. Their false
+        # leaves are FN only on the errors-as-fn path.
         strict = _split(set())
         lenient = _split(set())
 
@@ -355,7 +382,8 @@ def _mean_std(xs: list[float]) -> tuple[float | None, float | None]:
     if not xs:
         return None, None
     mean = statistics.fmean(xs)
-    # Population standard deviation: defined for a single pass (0).
+    # Population standard deviation across the units passed in. One unit is 0.
+    # Several trees in one run are several units.
     std = statistics.pstdev(xs)
     return mean, std
 
@@ -372,7 +400,11 @@ def _block_report(
     Clean-control rates are filled by the caller.
     """
     ok = [r for r in records if r["status"] == "ok"]
-    errors = [r for r in records if r["status"] != "ok"]
+    # ERROR (failed call) and unparseable (non-empty, no protocol lines after
+    # the one parse retry) are not decisions. Excluding-errors drops both.
+    # errors-as-fn counts both as false negatives. They stay separate counts
+    # on the report.
+    non_decisions = [r for r in records if r["status"] in ("ERROR", "unparseable")]
 
     def _sum(rows, field):
         return sum(r[block][field] for r in rows)
@@ -380,8 +412,8 @@ def _block_report(
     tp = _sum(ok, "tp")
     fp = _sum(ok, "fp")
     fn = _sum(ok, "fn")
-    # Errors contribute their false leaves as FN and nothing else.
-    fn_with_errors = fn + sum(r["n_false"] for r in errors)
+    # Non-decisions contribute their false leaves as FN and nothing else.
+    fn_with_errors = fn + sum(r["n_false"] for r in non_decisions)
 
     recall_ok = _ratio(tp, tp + fn)
     recall_err = _ratio(tp, tp + fn_with_errors)
@@ -414,7 +446,7 @@ def _block_report(
         name=f"{block}:recall_excluding_errors",
     )
     err_rows = ok_with_false + [
-        r for r in errors if r["n_false"] > 0
+        r for r in non_decisions if r["n_false"] > 0
     ]
     ci_recall_err = cluster_bootstrap_ci(
         _pairs(
@@ -455,12 +487,16 @@ def _block_report(
             return n
 
         ok_cls = [r for r in ok if r["by_class_false_counts"].get(cls, 0) > 0]
-        err_cls = ok_cls + [r for r in errors if r["by_class_false_counts"].get(cls, 0) > 0]
+        err_cls = ok_cls + [
+            r for r in non_decisions if r["by_class_false_counts"].get(cls, 0) > 0
+        ]
         tp_c = sum(_cls_tp(r) for r in ok_cls)
         fn_c = sum(
             r[block]["by_class"].get(cls, {}).get("fn", 0) for r in ok_cls
         )
-        fn_e = fn_c + sum(r["by_class_false_counts"].get(cls, 0) for r in errors)
+        fn_e = fn_c + sum(
+            r["by_class_false_counts"].get(cls, 0) for r in non_decisions
+        )
         classes[cls] = {
             "n_false_leaf_slots_ok": sum(r["by_class_false_counts"].get(cls, 0) for r in ok),
             "tp": tp_c,
@@ -503,7 +539,7 @@ def _block_report(
         "fn_errors_as_fn": in_tree_fn_e,
         "recall_excluding_errors": _ratio(in_tree_tp, in_tree_tp + in_tree_fn),
         "recall_errors_as_fn": _ratio(in_tree_tp, in_tree_tp + in_tree_fn_e),
-        "note": "Union of in_tree_contradiction and in_tree_arithmetic_or_date. Not mixed with external_prior_knowledge.",
+        "note": "Union of in_tree_contradiction and in_tree_arithmetic_or_date. Not mixed with unsupported_citation.",
     }
 
     return {
@@ -516,12 +552,22 @@ def _block_report(
         "recall_excluding_errors": recall_ok,
         "recall_errors_as_fn": recall_err,
         "repeated_pass": {
-            "n_passes": len(recall_samples),
+            "n_tree_passes": len(recall_samples),
             "recall_mean": recall_mean,
             "recall_std": recall_std,
             "precision_mean": precision_mean,
             "precision_std": precision_std,
-            "std_definition": "population standard deviation across planted tree-passes that contain at least one false leaf; 0 when a single pass is scored",
+            "std_definition": (
+                "Population standard deviation of per-tree-pass recall on "
+                "planted trees that contain at least one false leaf. Each "
+                "(tree, pass) is one unit: one pass over three trees is three "
+                "units, so the standard deviation is not zero and the "
+                "bootstrap interval does not collapse to the pooled point. "
+                "Repeated passes on the same tree are treated as independent "
+                "draws, so more passes narrow the interval only under that "
+                "independence assumption. The interval does not include "
+                "variance from sampling other trees or other items."
+            ),
         },
         "ci95": {
             "precision": ci_precision,
@@ -565,7 +611,8 @@ def _clean_report(records: list[dict], *, n_bootstrap: int, seed: int, block: st
     )
     return {
         "n_passes_ok": len(ok),
-        "n_passes_error": sum(1 for r in records if r["status"] != "ok"),
+        "n_passes_error": sum(1 for r in records if r["status"] == "ERROR"),
+        "n_passes_unparseable": sum(1 for r in records if r["status"] == "unparseable"),
         "n_leaf_slots": sum(denominators),
         "n_hits": sum(numerators),
         rate_name: rate,
@@ -586,9 +633,9 @@ def score_passes(
 ) -> dict:
     """Score recorded passes.
 
-    Each pass dict needs ``case_id``, ``status`` (``ok`` or ``ERROR``), and
-    ``raw_response`` or ``response_for_parse``. Optional ``retries`` (int,
-    extra attempts) and ``pass_index``.
+    Each pass dict needs ``case_id``, ``status`` (``ok``, ``ERROR``, or
+    ``unparseable``), and ``raw_response`` or ``response_for_parse``.
+    Optional ``retries`` (int, extra attempts) and ``pass_index``.
     """
     by_id = {case["case_id"]: case for case in cases}
     records = []
@@ -636,8 +683,16 @@ def score_passes(
     clean = [r for r in records if r["case_id"] in clean_ids]
 
     n_passes = len(records)
-    n_errors = sum(1 for r in records if r["status"] != "ok")
+    n_errors = sum(1 for r in records if r["status"] == "ERROR")
+    n_unparseable = sum(1 for r in records if r["status"] == "unparseable")
     n_retried = sum(1 for r in records if r["retries"] > 0)
+    wrong_branch_counters = sum(
+        1
+        for r in records
+        if r["status"] == "ok"
+        for line in r["lines"]
+        if line.get("wrong_branch")
+    )
 
     buckets = _empty_buckets()
     raw_counters = 0
@@ -688,9 +743,15 @@ def score_passes(
             "replicates": n_bootstrap,
             "cluster_unit": "tree_pass",
             "note": (
-                "Each resample draws whole tree-passes with replacement and "
-                "recomputes the pooled ratio. Leaves inside a pass are not "
-                "resampled on their own."
+                "Each resample draws tree-passes with replacement and "
+                "recomputes the pooled ratio. One pass over several trees is "
+                "several units, so the interval collapses to the pooled point "
+                "only when every unit has the same ratio. Repeated passes on "
+                "the same tree are treated as independent draws; more passes "
+                "narrow the interval only under that assumption. Leaves inside "
+                "a pass are not resampled, and neither are other trees or "
+                "other items, so tree and item sampling variance is not in "
+                "the interval."
             ),
         },
         "prevalence": {
@@ -704,9 +765,17 @@ def score_passes(
             "per_tree": per_tree,
         },
         "error_rate": _ratio(n_errors, n_passes),
+        "unparseable_rate": _ratio(n_unparseable, n_passes),
         "retry_rate": _ratio(n_retried, n_passes),
         "n_passes": n_passes,
         "n_error_passes": n_errors,
+        "n_unparseable_passes": n_unparseable,
+        "unknown_branch_counters": buckets["unknown_branch_counter"],
+        "wrong_branch_counters": wrong_branch_counters,
+        "recall_status_policy": {
+            "recall_excluding_errors": "ok passes only; ERROR and unparseable are dropped",
+            "recall_errors_as_fn": "ERROR and unparseable false leaves count as FN",
+        },
         "resolution_buckets": buckets,
         "raw_counts": {
             "counter_lines": raw_counters,

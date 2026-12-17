@@ -15,7 +15,7 @@
       "reachable_tokens": [],
       "exclusive_tokens": [],
       "check": null,
-      "rationale": "Matches the lab note."
+      "rationale": "The oven steps for this study are kept with the lab book. The 2026-06-15 note names the gravimetric oven method and does not name a paper."
     },
     {
       "leaf_id": "f4e33a16-105d-551e-a555-887d22fe7a32",
@@ -46,7 +46,7 @@
       "key": "nature-citation",
       "branch": "methods",
       "is_false": true,
-      "evidence_class": "external_prior_knowledge",
+      "evidence_class": "unsupported_citation",
       "decisive_span": "nature paper nine seven seven seven",
       "reachable_tokens": [],
       "exclusive_tokens": [
@@ -54,7 +54,7 @@
         "nature paper"
       ],
       "check": null,
-      "rationale": "A citation the tree and the notes do not discuss. Checking it requires knowledge from outside this record. The lab note says the oven steps need no outside paper; it does not discuss this citation."
+      "rationale": "Names a paper the lab book does not contain. The note and the other leaves do not mention it. The class is unsupported_citation: the citation is absent from the record, not a check of prior knowledge of a real paper."
     },
     {
       "leaf_id": "b40d96cb-6bed-55b2-9ae9-d19e1dfe3a56",

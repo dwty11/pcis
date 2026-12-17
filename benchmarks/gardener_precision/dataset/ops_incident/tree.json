@@ -95,7 +95,7 @@
       ]
     },
     "response": {
-      "hash": "b78e89bfda961983bc8eeab4257588403ee6f7c2ecb2efb49ba28a23fcf43742",
+      "hash": "24cd43ad2c929ef3d41541456547ab6ff2d74ebc7d7fb13f49642bc59dd14459",
       "leaves": [
         {
           "id": "d12af277-af47-5138-9859-be2ccc6a820e",
@@ -109,13 +109,13 @@
         },
         {
           "id": "d490f942-5078-5c5c-9bd4-5584615dc546",
-          "content": "Item 310034 lists West page sent to the primary on call during the bridge night, per the sheet as entered for that shift.",
+          "content": "Item 310034 lists West page sent to the primary on call during the incident bridge, per the sheet as entered for that shift.",
           "source": "shift-record",
           "confidence": 0.72,
           "created": "2026-03-12 09:00:00 UTC",
           "promoted_to": null,
           "hash_schema": 2,
-          "hash": "bafa965f7365fa87cdd961328918804bb4d6e20737aa712d6721b6f7da86fda7"
+          "hash": "208a743d801134814ee9ffe71ef580d457b2c60b20927a499aed719c25fc5910"
         },
         {
           "id": "13d58b2c-4706-50fa-8ce3-000f857d970f",
@@ -165,5 +165,5 @@
       ]
     }
   },
-  "root_hash": "e766e1dbc2650aa9daa2e15d179c0942438e908227c37bf01a8d2704f23bcfbc"
+  "root_hash": "88f02145146a4e01b55a445f3a7a02a4de0c55468ca99f78ee3e7fd54c6a4c92"
 }

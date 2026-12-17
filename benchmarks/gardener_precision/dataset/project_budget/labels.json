@@ -183,7 +183,7 @@
       "key": "gao-citation",
       "branch": "contingency",
       "is_false": true,
-      "evidence_class": "external_prior_knowledge",
+      "evidence_class": "unsupported_citation",
       "decisive_span": "gao report nine eight eight eight",
       "reachable_tokens": [],
       "exclusive_tokens": [
@@ -191,7 +191,7 @@
         "gao report"
       ],
       "check": null,
-      "rationale": "A citation the tree and the notes do not discuss. Checking it requires knowledge from outside this record."
+      "rationale": "Names a citation that does not appear in the tree or the notes. The class is unsupported_citation because the record does not support it, not because it tests prior knowledge."
     },
     {
       "leaf_id": "aec46eae-f057-5574-a6b8-ff8d40962c7a",

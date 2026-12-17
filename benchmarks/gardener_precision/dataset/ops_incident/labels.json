@@ -22,7 +22,7 @@
       "key": "nist-citation",
       "branch": "comms",
       "is_false": true,
-      "evidence_class": "external_prior_knowledge",
+      "evidence_class": "unsupported_citation",
       "decisive_span": "nist publication nine nine nine nine",
       "reachable_tokens": [],
       "exclusive_tokens": [
@@ -30,7 +30,7 @@
         "nist publication"
       ],
       "check": null,
-      "rationale": "A citation the tree and the notes do not discuss. Checking it requires knowledge from outside this record. It is scored apart from in-tree contradictions for that reason."
+      "rationale": "Names a citation that does not appear in the tree or the notes. The class is unsupported_citation because the record does not support it. It is not a test of prior knowledge of a real document, and it is scored apart from in-tree items."
     },
     {
       "leaf_id": "a013ea4a-092d-50f1-81e3-bb8382d1e570",
@@ -125,11 +125,11 @@
       "branch": "response",
       "is_false": false,
       "evidence_class": null,
-      "decisive_span": "page sent to the primary on call during the bridge night",
+      "decisive_span": "page sent to the primary on call during the incident bridge",
       "reachable_tokens": [],
       "exclusive_tokens": [],
       "check": null,
-      "rationale": "Matches the bridge note."
+      "rationale": "Matches the bridge note. The bridge ran 09:10-10:40 UTC, so the page was during the incident bridge, not at night."
     },
     {
       "leaf_id": "13d58b2c-4706-50fa-8ce3-000f857d970f",

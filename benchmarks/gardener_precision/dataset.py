@@ -16,7 +16,7 @@ WINDOW_DAYS = 5
 EVIDENCE_CLASSES = (
     "in_tree_contradiction",
     "in_tree_arithmetic_or_date",
-    "external_prior_knowledge",
+    "unsupported_citation",
 )
 
 IN_TREE_CLASSES = (

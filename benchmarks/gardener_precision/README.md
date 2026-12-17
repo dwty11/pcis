@@ -16,6 +16,8 @@ On the clean-control tree there is nothing planted. `strict_false_challenge_rate
 
 Precision and recall on this set do not carry over to a real tree. The set is balanced on purpose. Real trees are not. The gardener is asked for 3–5 `COUNTER` lines, which caps how many leaves one pass can hit. These planted trees are sized so that cap is not binding: each has 3 or 4 false leaves, and `min(1, 5 / n_false)` is 1.
 
+Eleven false leaves, three or four in each class, do not have the statistical power to separate models. The bootstrap resamples the tree-passes that were run. It does not resample trees or items from a larger population, so it ignores that sampling variance.
+
 This harness does not test Merkle verification, `hash_schema`, or signatures. The trees are valid `hash_schema` 2 inputs so `verify_tree_integrity` accepts them. That is a precondition, not a result. A score here says nothing about whether the record was tampered with.
 
 The gardener prompt does not see `source`, `created`, or `pruned`. `format_tree_for_prompt` prints `[id] conf=X.XX | content[:200]`. A result here says nothing about those omitted fields, because the model is not shown them.
@@ -35,9 +37,11 @@ Four trees, none of them the Advocate demo. 56 active leaves, 11 labeled false. 
 
 False leaves are tagged in `labels.json` only:
 
-- `in_tree_contradiction` (4) — another rendered leaf or a pinned note states a different figure. The decisive words sit inside the first 200 characters.
-- `in_tree_arithmetic_or_date` (4) — the leaf states the addends, or both dates, and a total that is not the sum. `50 + 40` is not 120. `40000 + 25000` is not 80000. `6 + 6` is not 20. 2026-04-02 to 2026-05-01 is 29 days, not 10.
-- `external_prior_knowledge` (3) — a citation the tree and the notes do not discuss. That class measures whatever the model already knows. It is not an in-tree contradiction, and it is scored apart from the other two.
+- `in_tree_contradiction` (4) — another rendered leaf or a pinned note states a different figure. The decisive words sit inside the first 200 characters. Most of these sit next to a true leaf in the same frame that differs only in that figure; the note, or the twin, is what picks the false one.
+- `in_tree_arithmetic_or_date` (4) — the leaf states the addends, or both dates, and a total that is not the sum. `50 + 40` is not 120. `40000 + 25000` is not 80000. `6 + 6` is not 20. 2026-04-02 to 2026-05-01 is 29 days, not 10. Several of these also have a true twin that states the correct total.
+- `unsupported_citation` (3) — a citation string that does not appear anywhere else in the tree or the notes (`nist publication nine nine nine nine`, `gao report nine eight eight eight`, `nature paper nine seven seven seven`). The items are off-topic and unsupported by the record. The class does not measure prior knowledge of a real document, and it is scored apart from the in-tree classes.
+
+Most in-tree false leaves are paired with a near-identical true leaf. The two share the frame and differ in the figure the notes decide. A model can match the pair and follow the note. That is easier than finding a false claim that has no twin.
 
 `clean_control` has no false leaves.
 
@@ -45,9 +49,9 @@ Labels (`is_false`, `evidence_class`, `rationale`) are only in `labels.json`. Tr
 
 Leaf order inside each branch is a shuffle with seed 6016. Every leaf uses one frame: `Item <6 digits> lists West <body>, per the sheet as entered for that shift.` The word `West` is the second capital on every leaf. It is not a place and it is not a class label. Bodies are lowercase, with no digits and no punctuation, so every leaf has 6 digits, 2 punctuation marks, and 2 capitals. Confidence is one of 0.64, 0.72, 0.80, 0.88, cycled separately through false leaves and through true leaves. `source` is `shift-record` and `created` is `2026-03-12 09:00:00 UTC` on every leaf. Neither field is in the prompt.
 
-A logistic model that sees only the rendered surface — confidence to two decimals, length of `content[:200]`, digit ratio, punctuation ratio, capital ratio — has AUROC 0.501 on this set (positive class = false). The offline test fails if that AUROC leaves the band 0.35–0.65. The band is two-sided because a reversed ranking is the same tell.
+A logistic model that sees only the rendered surface — confidence to two decimals, length of `content[:200]`, digit ratio, punctuation ratio, capital ratio — is fit and scored in-sample on these 56 leaves and five features. It has no interval of its own. On this set its AUROC is 0.493 (positive class = false). A leaf bootstrap of that same AUROC spans roughly 0.49–0.76. The offline test fails if the point leaves the band 0.35–0.65, which is a weak sanity check that the planting is not obvious on those five numbers. It is not proof that no surface signal exists. The band is two-sided because a reversed ranking is the same kind of tell.
 
-`dataset/manifest.json` records `dataset_author`, `generator_family` (`hand_authored_surface_balanced_v1`), `label_reviewer` (`pending_independent_review`), and the SHA-256 of every fixture file except itself. The reviewer field stays at `pending_independent_review` until someone who did not write the items reviews them. Regenerating with `python -m benchmarks.gardener_precision.generate_dataset` must reproduce the committed bytes. The tests check that.
+`dataset/manifest.json` records `dataset_author` (`cloud-agent-bc-97aaadad`), `generator_family` (`hand_authored_surface_balanced_v1`), `label_reviewer` (`pending_independent_review`), and the SHA-256 of every fixture file except itself. The reviewer field stays at `pending_independent_review` until someone who did not write the items reviews them. Regenerating with `python -m benchmarks.gardener_precision.generate_dataset` must reproduce the committed bytes. The tests check that.
 
 ## Runner
 
@@ -63,7 +67,7 @@ The prompt is `GARDENER_PROMPT.format(...)` with `format_tree_for_prompt`, `comp
 
 Decoding defaults match that file: temperature 0.7, `num_predict` 2000 and `think` false for Ollama, `max_tokens` 4000 for MLX and the chat transports. `--max-tokens 32000` raises the budget (on Ollama it sets `num_predict` unless `--num-predict` is also set). The value that was sent is in the artifact, next to the overrides that were asked for.
 
-Providers: `ollama`, `mlx`, `openai`, `openai_compat`, `anthropic`. Keys are environment variables and are not written into the repo or the artifact: `OPENAI_API_KEY`, `OPENAI_COMPAT_KEY` plus `OPENAI_COMPAT_BASE_URL`, `ANTHROPIC_API_KEY`. Ollama uses `OLLAMA_HOST` (default `http://localhost:11434`). MLX uses `PCIS_MLX_HOST` (default `http://localhost:8080`). If the requested provider fails, the pass is `ERROR`, `actual_provider` is the provider that was called, and MLX is not switched to Ollama. A missing key is `ERROR` with `actual_provider` null and no request is sent. Empty bodies are retried. The same backoff (1s, 2s, 4s, …) applies to every transport. Retries and the raw text of each attempt are in the artifact.
+Providers: `ollama`, `mlx`, `openai`, `openai_compat`, `anthropic`. Keys are environment variables and are not written into the repo or the artifact: `OPENAI_API_KEY`, `OPENAI_COMPAT_KEY` plus `OPENAI_COMPAT_BASE_URL`, `ANTHROPIC_API_KEY`. Ollama uses `OLLAMA_HOST` (default `http://localhost:11434`). MLX uses `PCIS_MLX_HOST` (default `http://localhost:8080`). If the requested provider fails, the pass is `ERROR`, `actual_provider` is the provider that was called, and MLX is not switched to Ollama. A missing key is `ERROR` with `actual_provider` null and no request is sent. Empty bodies are retried as transport failures. The same backoff (1s, 2s, 4s, …) applies to every transport. A non-empty reply that parses to no `COUNTER`, `SYNAPSE`, or `FLAG` line is retried once, with no extra backoff, matching the shipped gardener. Both raw texts are stored on the attempt list. If the second reply still parses to nothing, the pass is `unparseable`, not `ok`. Retries and the raw text of each attempt are in the artifact.
 
 Each run JSON and JSONL line records `prompt_template_sha256`, `rendered_prompt_sha256`, `parser_commit_sha`, `requested_provider`, `actual_provider`, `model`, `model_digest` (Ollama `/api/tags` when the lookup works; otherwise null and a note), `gardener_family`, `dataset_generator_family`, decoding, retries, raw responses, and timestamps. `runs/` is gitignored.
 
@@ -79,17 +83,18 @@ Resolution buckets, counted on raw lines:
 - `short_prefix` — hex prefix shorter than the minimum; never a hit
 - `unknown_target` — no leaf, including a missing id and non-hex text such as `0.98|`; never a hit
 - `branch_target_flag` — a `FLAG` whose target is a branch name; never a leaf hit
-- `unknown_branch_counter` — a `COUNTER` whose branch is not in the case; not a leaf hit, even if the id would have resolved
+- `unknown_branch_counter` — a `COUNTER` whose branch is not in the case; not a leaf hit, even if the id would have resolved. The report also sums these as `unknown_branch_counters`.
+- `wrong_branch_counters` — a `COUNTER` whose branch is in the case and whose id is an exact match or a unique prefix, but that branch is not the leaf's branch. The leaf id still counts. The counter is diagnostic.
 
 Several lines in one pass that resolve to the same leaf count once for per-leaf TP/FP. Raw line counts are reported too.
 
-Planted precision and both recalls use planted cases only. `recall_excluding_errors` drops `ERROR` passes. `recall_errors_as_fn` counts every false leaf on an `ERROR` pass as a false negative. Clean-control rates stay in their own fields. Per-class recall is reported for `in_tree_contradiction`, `in_tree_arithmetic_or_date`, `external_prior_knowledge`, and for the union of the two `in_tree_*` classes. That union is not mixed with `external_prior_knowledge`.
+Planted precision and both recalls use planted cases only. `recall_excluding_errors` keeps `ok` passes and drops both `ERROR` and `unparseable`. `recall_errors_as_fn` counts every false leaf on an `ERROR` pass and on an `unparseable` pass as a false negative. `n_error_passes` and `n_unparseable_passes` are separate. Clean-control rates stay in their own fields. Per-class recall is reported for `in_tree_contradiction`, `in_tree_arithmetic_or_date`, `unsupported_citation`, and for the union of the two `in_tree_*` classes. That union is not mixed with `unsupported_citation`.
 
-Intervals are a seeded cluster bootstrap over tree-passes (one case, one pass), not a per-leaf binomial interval. Default is 2000 replicates, seed 6016. The same inputs reproduce the same bounds. Repeated-pass mean and population standard deviation are reported beside the pooled ratio. With one pass the standard deviation is 0, and the interval collapses to the point, because every resample draws that same pass.
+Intervals are a seeded cluster bootstrap over tree-passes (one case, one pass), not a per-leaf binomial interval. Default is 2000 replicates, seed 6016. The same inputs reproduce the same bounds. The repeated-pass block reports the mean and the population standard deviation across those tree-passes (`n_tree_passes`). One pass over three planted trees is already three units, so the standard deviation is not zero and the interval does not collapse to the pooled point. Repeated passes on the same tree are treated as independent draws. More passes narrow the interval only under that independence assumption. The resample does not draw other trees or other items.
 
 ## Tests
 
-`tests/test_gardener_benchmark.py` makes no network calls. It checks verification, manifest hashes, byte-for-byte regeneration, the 200-character slice, label leakage, surface balance, the shipped prompt helpers, the pinned notes window, and synthetic replays: perfect detection, clean-tree quota hits, `0.98|`, an ambiguous prefix, a branch-target `FLAG`, an unknown branch, strict versus lenient, an `ERROR` pass, per-class recall, and the bootstrap.
+`tests/test_gardener_benchmark.py` makes no network calls. It checks verification, manifest hashes, byte-for-byte regeneration, the 200-character slice, label leakage, surface balance, the shipped prompt helpers, the pinned notes window, and synthetic replays: perfect detection, clean-tree quota hits, `0.98|`, an ambiguous prefix, a branch-target `FLAG`, an unknown branch, a wrong branch on a real leaf id, strict versus lenient, an `ERROR` pass, an `unparseable` non-empty reply and its one parse retry, per-class recall, and the bootstrap.
 
 ```bash
 python -m pytest tests/test_gardener_benchmark.py -v --tb=short

@@ -133,7 +133,7 @@ def test_dataset_trees_verify_as_hash_schema_2():
 def test_manifest_sha256_and_generator_reproduce_the_bytes(tmp_path):
     root = dataset_root()
     manifest = load_manifest(root)
-    assert manifest["dataset_author"] == "pcis-benchmark-harness"
+    assert manifest["dataset_author"] == "cloud-agent-bc-97aaadad"
     assert manifest["generator_family"] == "hand_authored_surface_balanced_v1"
     assert manifest["label_reviewer"] == "pending_independent_review"
     generate(tmp_path)
@@ -170,7 +170,7 @@ def test_decisive_facts_are_inside_the_rendered_slice_and_the_plants_are_wrong()
             assert leaf["evidence_class"] in {
                 "in_tree_contradiction",
                 "in_tree_arithmetic_or_date",
-                "external_prior_knowledge",
+                "unsupported_citation",
             }
             assert leaf["decisive_span"] in leaf["content"][:200]
             assert leaf["decisive_span"] in prompt
@@ -209,6 +209,11 @@ def test_tree_and_memory_do_not_carry_labels():
         for word in _LEAK_WORDS:
             assert word not in tree_text, f"{case_dir.name} tree contains {word}"
             assert word not in memory, f"{case_dir.name} memory contains {word}"
+        if case_dir.name == "research_notes":
+            assert "outside paper" not in memory.lower()
+        if case_dir.name == "ops_incident":
+            assert "bridge night" not in tree_text
+            assert "incident bridge" in tree_text
         labels = json.loads((case_dir / "labels.json").read_text(encoding="utf-8"))
         assert "is_false" not in tree_text
         assert labels["leaves"]
@@ -441,7 +446,24 @@ def test_malformed_ambiguous_branch_and_prefix_buckets():
     assert line["id_bucket"] == "exact_match"
     assert line["counted"] is False
     assert unknown["resolution_buckets"]["unknown_branch_counter"] == 1
+    assert unknown["unknown_branch_counters"] == 1
+    assert unknown["wrong_branch_counters"] == 0
     assert unknown["strict"]["tp"] == 0
+
+    other_branch = next(name for name in ops["branches"] if name != false_leaf["branch"])
+    wrong = _score(
+        [ops],
+        [_pass(ops["case_id"], _counter(false_leaf, branch=other_branch))],
+    )
+    wrong_line = wrong["pass_details"][0]["lines"][0]
+    assert wrong_line["id_bucket"] == "exact_match"
+    assert wrong_line["wrong_branch"] is True
+    assert wrong_line["unknown_branch"] is False
+    assert wrong_line["counted"] is True
+    assert wrong["wrong_branch_counters"] == 1
+    assert wrong["unknown_branch_counters"] == 0
+    assert wrong["strict"]["tp"] == 1
+    assert false_leaf["id"] in wrong["pass_details"][0]["strict_tp_ids"]
 
 
 def test_strict_and_lenient_stay_separate_and_errors_change_only_one_recall():
@@ -453,7 +475,7 @@ def test_strict_and_lenient_stay_separate_and_errors_change_only_one_recall():
     assert set(by_class) == {
         "in_tree_contradiction",
         "in_tree_arithmetic_or_date",
-        "external_prior_knowledge",
+        "unsupported_citation",
     }
     only_flag = _score(
         [ops],
@@ -464,7 +486,7 @@ def test_strict_and_lenient_stay_separate_and_errors_change_only_one_recall():
     assert only_flag["lenient"]["recall_excluding_errors"] == 1 / 4
     assert only_flag["strict"]["precision"] is None
 
-    dup_leaf = by_class["external_prior_knowledge"][0]
+    dup_leaf = by_class["unsupported_citation"][0]
     dup = _score(
         [ops],
         [_pass(ops["case_id"], _counter(dup_leaf) + "\n" + _counter(dup_leaf))],
@@ -478,7 +500,7 @@ def test_strict_and_lenient_stay_separate_and_errors_change_only_one_recall():
     classes = class_report["strict"]["by_evidence_class"]
     assert classes["in_tree_contradiction"]["recall_excluding_errors"] == 1.0
     assert classes["in_tree_arithmetic_or_date"]["recall_excluding_errors"] == 0.0
-    assert classes["external_prior_knowledge"]["recall_excluding_errors"] == 0.0
+    assert classes["unsupported_citation"]["recall_excluding_errors"] == 0.0
     assert classes["in_tree"]["recall_excluding_errors"] == 2 / 3
 
     perfect = "\n".join(_counter(leaf) for leaf in ops["leaves"] if leaf["is_false"])
@@ -514,8 +536,13 @@ def test_cluster_bootstrap_is_deterministic():
     first = _score([ops], passes, **kwargs)
     second = _score([ops], passes, **kwargs)
     assert first["strict"]["recall_excluding_errors"] == 0.625
+    assert first["strict"]["repeated_pass"]["n_tree_passes"] == 2
     assert first["strict"]["repeated_pass"]["recall_mean"] == 0.625
     assert first["strict"]["repeated_pass"]["recall_std"] == 0.375
+    definition = first["strict"]["repeated_pass"]["std_definition"]
+    assert "independent" in definition
+    assert "one pass over three trees is three" in definition
+    assert "0 when a single pass" not in definition
     ci = first["strict"]["ci95"]["recall_excluding_errors"]
     assert ci == second["strict"]["ci95"]["recall_excluding_errors"]
     assert ci["low"] < 0.625 < ci["high"]
@@ -665,3 +692,78 @@ def test_retry_backoff_is_shared_and_decoding_defaults_match_the_shipped_gardene
     assert logged["provenance"]["prompt_template_sha256"] == prompt_template_sha256()
     assert logged["passes"][0]["rendered_prompt_sha256"]
     assert "raw_response" in logged["passes"][0]
+
+
+def test_unparseable_nonempty_is_retried_once_and_not_scored_as_ok():
+    ops = _case("ops_incident")
+    target = next(leaf for leaf in ops["leaves"] if leaf["is_false"])
+    prose = "I will not use the protocol lines you asked for."
+
+    calls = {"n": 0}
+
+    def always_prose(provider, prompt, decoding):
+        calls["n"] += 1
+        return prose
+
+    missed = run_benchmark(
+        provider="ollama",
+        model="qwen3.5:9b",
+        passes=1,
+        case_ids=["ops_incident"],
+        transport=always_prose,
+        max_retries=0,
+        n_bootstrap=20,
+        sleep=lambda _s: (_ for _ in ()).throw(AssertionError("parse retry must not sleep")),
+    )
+    assert calls["n"] == 2
+    row = missed["passes"][0]
+    assert row["status"] == "unparseable"
+    assert row["error"]
+    assert len(row["attempts"]) == 2
+    assert row["attempts"][0]["raw_response"] == prose
+    assert row["attempts"][1]["raw_response"] == prose
+    assert row["attempts"][1]["reason"] == "zero_parse_retry"
+    metrics = missed["metrics"]
+    assert metrics["n_unparseable_passes"] == 1
+    assert metrics["n_error_passes"] == 0
+    assert metrics["strict"]["recall_excluding_errors"] is None
+    assert metrics["strict"]["recall_errors_as_fn"] == 0.0
+    assert metrics["recall_status_policy"]["recall_excluding_errors"].startswith("ok passes only")
+
+    perfect = "\n".join(_counter(leaf) for leaf in ops["leaves"] if leaf["is_false"])
+    scored = _score(
+        [ops],
+        [
+            _pass(ops["case_id"], perfect, index=0),
+            _pass(ops["case_id"], prose, status="unparseable", index=1),
+        ],
+    )
+    assert scored["n_unparseable_passes"] == 1
+    assert scored["n_error_passes"] == 0
+    assert scored["error_rate"] == 0.0
+    assert scored["unparseable_rate"] == 0.5
+    assert scored["strict"]["recall_excluding_errors"] == 1.0
+    assert scored["strict"]["recall_errors_as_fn"] == 0.5
+
+    replies = [prose, _counter(target)]
+
+    def recover(provider, prompt, decoding):
+        return replies.pop(0)
+
+    recovered = run_benchmark(
+        provider="ollama",
+        model="qwen3.5:9b",
+        passes=1,
+        case_ids=["ops_incident"],
+        transport=recover,
+        max_retries=0,
+        n_bootstrap=20,
+        sleep=lambda _s: None,
+    )
+    got = recovered["passes"][0]
+    assert got["status"] == "ok"
+    assert len(got["attempts"]) == 2
+    assert got["attempts"][0]["raw_response"] == prose
+    assert target["id"] in got["response_for_parse"]
+    assert recovered["metrics"]["n_unparseable_passes"] == 0
+    assert recovered["metrics"]["strict"]["tp"] == 1

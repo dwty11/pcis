@@ -430,6 +430,17 @@ def _response_for_parse(provider: str, raw: str, gardener) -> str:
     return raw
 
 
+def _has_protocol_lines(provider: str, raw: str, gardener) -> tuple[str, bool]:
+    """Return the text the shipped parser would see, and whether it found a line.
+
+    The gardener retries once when the first reply parses to no COUNTER,
+    SYNAPSE, or FLAG (``core/gardener.py`` around the zero-result retry).
+    """
+    parsed = _response_for_parse(provider, raw, gardener)
+    counters, synapses, flags = gardener.parse_gardener_output(parsed or "")
+    return parsed, bool(counters or synapses or flags)
+
+
 def run_benchmark(
     *,
     dataset: Path | None = None,
@@ -517,8 +528,8 @@ def run_benchmark(
                 backoff=backoff,
                 sleep=sleep,
             )
-            finished = _now()
             if err is not None or text is None:
+                finished = _now()
                 pass_rows.append({
                     "case_id": case["case_id"],
                     "pass_index": pass_index,
@@ -535,14 +546,94 @@ def run_benchmark(
                     "rendered_prompt_sha256": prompts[case["case_id"]]["rendered_prompt_sha256"],
                 })
                 continue
-            parsed = _response_for_parse(provider, text, gardener)
+            parsed, has_items = _has_protocol_lines(provider, text, gardener)
+            status = "ok"
+            error = None
+            if not has_items:
+                # Shipped gardener: one retry when the parse is empty.
+                # This is not a transport retry and does not use the backoff.
+                retry_started = _now()
+                try:
+                    retry_text = _call(prompt)
+                except ProviderError as exc:
+                    attempts.append({
+                        "index": len(attempts),
+                        "timestamp": retry_started,
+                        "ok": False,
+                        "http_status": exc.http_status,
+                        "error": redact(str(exc)),
+                        "raw_response": redact(exc.raw_response),
+                        "reason": "zero_parse_retry",
+                    })
+                    finished = _now()
+                    pass_rows.append({
+                        "case_id": case["case_id"],
+                        "pass_index": pass_index,
+                        "status": "ERROR",
+                        "requested_provider": provider,
+                        "actual_provider": provider,
+                        "error": redact(str(exc)),
+                        "retries": max(0, len(attempts) - 1),
+                        "attempts": attempts,
+                        "raw_response": text,
+                        "response_for_parse": parsed,
+                        "started": started,
+                        "finished": finished,
+                        "rendered_prompt_sha256": prompts[case["case_id"]]["rendered_prompt_sha256"],
+                    })
+                    continue
+                if retry_text is None or not str(retry_text).strip():
+                    attempts.append({
+                        "index": len(attempts),
+                        "timestamp": retry_started,
+                        "ok": False,
+                        "http_status": None,
+                        "error": "empty response on zero-parse retry",
+                        "raw_response": retry_text or "",
+                        "reason": "zero_parse_retry",
+                    })
+                    finished = _now()
+                    pass_rows.append({
+                        "case_id": case["case_id"],
+                        "pass_index": pass_index,
+                        "status": "ERROR",
+                        "requested_provider": provider,
+                        "actual_provider": provider,
+                        "error": "empty response on zero-parse retry",
+                        "retries": max(0, len(attempts) - 1),
+                        "attempts": attempts,
+                        "raw_response": text,
+                        "response_for_parse": parsed,
+                        "started": started,
+                        "finished": finished,
+                        "rendered_prompt_sha256": prompts[case["case_id"]]["rendered_prompt_sha256"],
+                    })
+                    continue
+                attempts.append({
+                    "index": len(attempts),
+                    "timestamp": retry_started,
+                    "ok": True,
+                    "http_status": 200,
+                    "error": None,
+                    "raw_response": retry_text,
+                    "reason": "zero_parse_retry",
+                })
+                text = retry_text
+                parsed, has_items = _has_protocol_lines(provider, text, gardener)
+                if not has_items:
+                    status = "unparseable"
+                    error = (
+                        "parser found no COUNTER, SYNAPSE, or FLAG lines "
+                        "after one retry"
+                    )
+            finished = _now()
             pass_rows.append({
                 "case_id": case["case_id"],
                 "pass_index": pass_index,
-                "status": "ok",
+                "status": status,
                 "requested_provider": provider,
                 "actual_provider": provider,
-                "error": None,
+                "error": error,
                 "retries": max(0, len(attempts) - 1),
                 "attempts": attempts,
                 "raw_response": text,
@@ -714,12 +805,14 @@ def main(argv: list[str] | None = None) -> int:
         bootstrap_seed=args.bootstrap_seed,
     )
     errors = artifact["metrics"]["n_error_passes"]
+    unparseable = artifact["metrics"]["n_unparseable_passes"]
     print(
         f"passes {artifact['metrics']['n_passes']} errors {errors} "
+        f"unparseable {unparseable} "
         f"provider {args.provider} model {args.model}"
     )
     print(f"wrote {args.out}")
-    return 1 if errors else 0
+    return 1 if errors or unparseable else 0
 
 
 if __name__ == "__main__":
