@@ -15,13 +15,32 @@ import os
 from datetime import datetime, timezone
 
 from core.knowledge_tree import (
-    TREE_FILE,
+    assert_leaf_intact,
+    load_json_strict,
     load_tree,
     rehash_leaf,
+    require_intact_tree,
     save_tree,
 )
 
 EXEMPT_BRANCHES = {"constraints", "state"}
+
+
+def _resolve_tree_path(tree_path=None):
+    """Tree path for this call.
+
+    ``core.knowledge_tree.TREE_FILE`` is captured at import. ``pcis`` imports
+    that module before ``--dir`` is applied, so a decay command must read
+    ``PCIS_BASE_DIR`` again here or it mutates a different tree than the one
+    the flag names.
+    """
+    if tree_path:
+        return tree_path
+    base = os.environ.get(
+        "PCIS_BASE_DIR",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."),
+    )
+    return os.path.join(base, "data", "tree.json")
 
 
 def decay_confidence(leaf, half_life_days=180, now=None):
@@ -56,8 +75,11 @@ def apply_decay_to_tree(tree_path=None, half_life_days=180, dry_run=False, now=N
         max_decay: float — largest confidence drop
         avg_decay: float — average confidence drop
     """
-    tree_path = tree_path or TREE_FILE
-    tree = load_tree(tree_path)
+    tree_path = _resolve_tree_path(tree_path)
+    tree = load_json_strict(tree_path) if os.path.exists(tree_path) else load_tree(tree_path)
+    # Refuse before the first write. Rehashing a leaf whose stored digest
+    # is already wrong would seal the tampered fields and look CLEAN.
+    require_intact_tree(tree)
 
     updated = 0
     skipped = 0
@@ -78,6 +100,7 @@ def apply_decay_to_tree(tree_path=None, half_life_days=180, dry_run=False, now=N
             if new_conf < old_conf:
                 drop = old_conf - new_conf
                 drops.append(drop)
+                assert_leaf_intact(leaf, branch_name)
                 leaf["confidence"] = new_conf
                 # Schema 1 ignores confidence, so this digest does not move.
                 # Schema 2 binds it; the following save recomputes the roots.
@@ -119,7 +142,7 @@ def decay_report(tree_path=None, half_life_days=180, now=None):
     Returns a list of dicts with keys:
         leaf_id, branch, content_preview, old_conf, new_conf, age_days
     """
-    tree_path = tree_path or TREE_FILE
+    tree_path = _resolve_tree_path(tree_path)
     tree = load_tree(tree_path)
     report = []
 
@@ -153,7 +176,7 @@ def decay_status(tree_path=None, half_life_days=180, now=None):
         exempt: int
         thresholds: {0.5: int, 0.3: int, 0.1: int}  — counts below each
     """
-    tree_path = tree_path or TREE_FILE
+    tree_path = _resolve_tree_path(tree_path)
     tree = load_tree(tree_path)
 
     total = 0

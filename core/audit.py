@@ -340,8 +340,8 @@ def verify_bundle(bundle_path, public_key_path=None):
 
     # ── Layer 2: signature ─────────────────────────────────────────────
     try:
-        sig_data = json.loads(sig_bytes)
-    except json.JSONDecodeError as e:
+        sig_data = loads_json_strict(sig_bytes)
+    except ValueError as e:
         sig_data = None
         layers["signature"] = {
             "status": "fail",

@@ -92,8 +92,10 @@ def _find_leaf_in_tree(tree, leaf_id):
 def _rehash_leaf_and_chain(tree, branch_name, leaf):
     """Recompute leaf hash, branch hash, and root hash.
 
-    Schema 2 rebinds confidence. Schema 1 still uses ``hash_leaf``, which
-    does not cover confidence, so a v1 digest does not move.
+    The caller must have called ``assert_leaf_intact`` before changing the
+    field this rehash binds. Schema 2 rebinds confidence. Schema 1 still
+    uses ``hash_leaf``, which does not cover confidence, so a v1 digest
+    does not move.
     """
     from core.knowledge_tree import rehash_leaf, compute_branch_hash, compute_root_hash
 
@@ -131,6 +133,8 @@ def update_from_synapse(synapse, tree, log_file=None, history_file=None):
     if old_confidence == new_confidence:
         return None
 
+    from core.knowledge_tree import assert_leaf_intact
+    assert_leaf_intact(leaf, branch_name)
     # Write the updated confidence back to the tree
     leaf["confidence"] = new_confidence
 
@@ -206,6 +210,13 @@ def recompute_all(tree, synapses=None, log_file=None):
         if lid not in prior_updates_for:
             prior_updates_for[lid] = entry.get("old_confidence", 0.7)
     # The very first old_confidence in the log for each leaf is its pre-update base.
+    # Check every affected leaf before the reset. A reset followed by a
+    # rehash would seal a tampered confidence or content into a new digest.
+    from core.knowledge_tree import assert_leaf_intact
+    for leaf_id in affected_ids:
+        branch_name, leaf = _find_leaf_in_tree(tree, leaf_id)
+        if leaf is not None and branch_name is not None:
+            assert_leaf_intact(leaf, branch_name)
     for leaf_id in affected_ids:
         _, leaf = _find_leaf_in_tree(tree, leaf_id)
         if leaf is not None:

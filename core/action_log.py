@@ -135,7 +135,13 @@ def _apply_tree_feedback(belief_id, outcome_severity, tool_name, agent_id, descr
     Wrapped in try/except — tree-update failure must not crash the caller.
     """
     try:
-        from knowledge_tree import add_knowledge, rehash_leaf, tree_lock
+        from knowledge_tree import (
+            add_knowledge,
+            assert_leaf_intact,
+            rehash_leaf,
+            require_intact_tree,
+            tree_lock,
+        )
 
         confidence_delta = 0.0
         counter_leaf_id = None
@@ -154,6 +160,12 @@ def _apply_tree_feedback(belief_id, outcome_severity, tool_name, agent_id, descr
 
             if target_leaf is None:
                 return 0.0, None
+
+            # Whole-tree check before any write. Returning normally from
+            # this block would save the file; a refusal has to raise so
+            # the lock does not rewrite it.
+            require_intact_tree(tree)
+            assert_leaf_intact(target_leaf, target_branch)
 
             old_conf = float(target_leaf.get("confidence", 0.0))
             if outcome_severity < 0.3:

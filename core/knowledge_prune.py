@@ -51,9 +51,12 @@ TZ_UTC = timezone.utc
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from knowledge_tree import (
+    assert_leaf_intact,
     compute_root_hash,
     compute_branch_hash,
+    load_json_strict,
     rehash_leaf,
+    require_intact_tree,
     save_tree,
     tree_lock,
     validate_confidence,
@@ -301,21 +304,27 @@ def cmd_execute(yes=False, dry_run=False):
         return
 
     pruned = 0
-    with tree_lock() as tree:
-        for c in candidates:
-            branch = tree["branches"].get(c["branch"])
-            if not branch:
-                continue
-            for leaf in branch["leaves"]:
-                if leaf["id"] == c["id"] and not leaf.get("pruned"):
-                    leaf["pruned"] = True
-                    leaf["pruned_at"] = now_utc()
-                    leaf["pruned_reason"] = "auto_flag: " + ", ".join(c["reasons"])
-                    # Schema 1: digest unchanged. Schema 2: the prune is bound
-                    # and the root moves when the lock saves the tree.
-                    rehash_leaf(leaf, c["branch"])
-                    pruned += 1
-                    break
+    try:
+        with tree_lock(strict_json=True) as tree:
+            require_intact_tree(tree)
+            for c in candidates:
+                branch = tree["branches"].get(c["branch"])
+                if not branch:
+                    continue
+                for leaf in branch["leaves"]:
+                    if leaf["id"] == c["id"] and not leaf.get("pruned"):
+                        assert_leaf_intact(leaf, c["branch"])
+                        leaf["pruned"] = True
+                        leaf["pruned_at"] = now_utc()
+                        leaf["pruned_reason"] = "auto_flag: " + ", ".join(c["reasons"])
+                        # Schema 1: digest unchanged. Schema 2: the prune is bound
+                        # and the root moves when the lock saves the tree.
+                        rehash_leaf(leaf, c["branch"])
+                        pruned += 1
+                        break
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
 
     prune_log = load_prune_log()
     prune_log["sessions"].append({
@@ -337,7 +346,12 @@ def cmd_review(yes=False, dry_run=False):
     Pass --yes to auto-prune all candidates without prompts.
     Pass --dry-run to preview without making changes.
     """
-    tree = load_tree()
+    try:
+        tree = load_json_strict(TREE_FILE)
+        require_intact_tree(tree)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
     total_leaves = sum(len(b.get("leaves", [])) for b in tree.get("branches", {}).values())
 
     print(f"\nKnowledge Tree Pruning Review")
@@ -377,6 +391,7 @@ def cmd_review(yes=False, dry_run=False):
                 action = input("  Action -- [k]eep / [p]rune / [r]efresh confidence / [s]kip: ").strip().lower()
 
             if action == 'p':
+                assert_leaf_intact(leaf, branch_name)
                 leaf["pruned"] = True
                 leaf["pruned_at"] = now_utc()
                 leaf["pruned_reason"] = "interactive_review"
@@ -387,6 +402,7 @@ def cmd_review(yes=False, dry_run=False):
             elif action == 'r' and not yes:
                 new_conf = input("  New confidence (0.0-1.0): ").strip()
                 try:
+                    assert_leaf_intact(leaf, branch_name)
                     leaf["confidence"] = validate_confidence(float(new_conf))
                     leaf["last_refreshed"] = now_utc()
                     rehash_leaf(leaf, branch_name)

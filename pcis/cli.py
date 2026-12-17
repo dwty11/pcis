@@ -458,10 +458,15 @@ def cmd_assess(args):
 def cmd_prune(args):
     """Remove a leaf from the tree."""
     _set_base_dir(args)
-    from knowledge_tree import tree_lock, prune_leaf
+    from knowledge_tree import prune_leaf, require_intact_tree, tree_lock
 
-    with tree_lock() as tree:
-        success = prune_leaf(tree, args.branch, args.leaf_id)
+    try:
+        with tree_lock(strict_json=True) as tree:
+            require_intact_tree(tree)
+            success = prune_leaf(tree, args.branch, args.leaf_id)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
 
     if success:
         print(f"✅ Pruned [{args.leaf_id[:12]}] from {args.branch}")
@@ -502,7 +507,11 @@ def cmd_decay(args):
 
     from belief_decay import apply_decay_to_tree
 
-    stats = apply_decay_to_tree(half_life_days=args.half_life, dry_run=args.dry_run)
+    try:
+        stats = apply_decay_to_tree(half_life_days=args.half_life, dry_run=args.dry_run)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
 
     mode = "[DRY RUN] " if args.dry_run else ""
     print(f"{mode}Decay applied (half-life={args.half_life} days)")

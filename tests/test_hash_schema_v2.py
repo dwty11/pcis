@@ -887,6 +887,120 @@ def test_checkpoint_without_min_hash_schema_accepts_v1(tmp_path):
     assert "below minimum 2" in out
 
 
+def _old_v1_tree():
+    created = "2020-01-15 12:00:00 UTC"
+    content = "legacy claim"
+    leaf = {
+        "id": "v1",
+        "content": content,
+        "source": "test",
+        "confidence": 0.9,
+        "created": created,
+        "hash": kt.hash_leaf(content, "lessons", created),
+    }
+    return _tree_with("lessons", leaf)
+
+
+def _old_v2_tree():
+    created = "2020-01-15 12:00:00 UTC"
+    leaf = _v2_leaf("lessons", content="current claim", confidence=0.9, created=created)
+    return _tree_with("lessons", leaf)
+
+
+def test_decay_back_sign_prune_and_updater_do_not_launder(tmp_path):
+    """A tampered leaf must stay tampered through every mutation command.
+
+    On a clean tree these commands rehash. On a tree that is already wrong
+    that rehash would seal the tamper and make verify report CLEAN.
+    """
+    from core.belief_decay import apply_decay_to_tree
+    from core.belief_updater import update_from_synapse
+    sys.path.insert(0, os.path.join(_ROOT, "scripts"))
+    from back_sign_leaves import back_sign_tree
+
+    cases = {
+        "v1-content": (_old_v1_tree(), "content", "tampered claim"),
+        "v2-confidence": (_old_v2_tree(), "confidence", 0.11),
+    }
+    synapse = {
+        "id": "syn-1",
+        "from_leaf": "other",
+        "to_leaf": "v1",
+        "relation": "SUPPORTS",
+        "created": "2026-02-01 00:00:00 UTC",
+    }
+
+    for name, (tree, field, value) in cases.items():
+        leaf = tree["branches"]["lessons"]["leaves"][0]
+        if name == "v2-confidence":
+            synapse["to_leaf"] = leaf["id"]
+        else:
+            synapse["to_leaf"] = "v1"
+        stored = leaf["hash"]
+        leaf[field] = value
+        assert kt.verify_tree_integrity(tree)[0] is False
+
+        with pytest.raises(ValueError, match="refusing to modify"):
+            kt.prune_leaf(tree, "lessons", leaf["id"])
+        assert leaf["hash"] == stored
+        assert leaf.get("pruned") is not True
+        assert kt.verify_tree_integrity(tree)[0] is False
+
+        with pytest.raises(ValueError, match="refusing to modify"):
+            update_from_synapse(synapse, tree, log_file=str(tmp_path / f"{name}.json"))
+        assert leaf[field] == value
+        assert leaf["hash"] == stored
+        assert kt.verify_tree_integrity(tree)[0] is False
+
+        path = _write_tree(tmp_path, tree)
+        before = path.read_bytes()
+        with pytest.raises(ValueError, match="refusing to modify"):
+            apply_decay_to_tree(str(path), half_life_days=180)
+        assert path.read_bytes() == before
+        rc, out, _err = _run(["decay"], tmp_path)
+        assert rc != 0
+        assert "refusing to modify" in out
+        assert path.read_bytes() == before
+
+        with pytest.raises(ValueError, match="refusing to modify"):
+            back_sign_tree(str(path))
+        assert path.read_bytes() == before
+        assert kt.verify_tree_integrity(json.loads(before))[0] is False
+
+
+def test_decay_refuses_a_mixed_tampered_tree(tmp_path):
+    created = "2020-01-15 12:00:00 UTC"
+    v1 = {
+        "id": "old",
+        "content": "legacy",
+        "source": "test",
+        "confidence": 0.9,
+        "created": created,
+        "hash": kt.hash_leaf("legacy", "lessons", created),
+    }
+    v2 = _v2_leaf("technical", content="fresh", confidence=0.9, created=created, leaf_id="fresh")
+    v1["content"] = "tampered legacy"
+    v2["confidence"] = 0.11
+    tree = {
+        "version": 1,
+        "root_hash": "",
+        "branches": {
+            "lessons": {"hash": "", "leaves": [v1]},
+            "technical": {"hash": "", "leaves": [v2]},
+        },
+    }
+    _seal(tree)
+    # Sealing recomputes branch hashes from the stored (still pre-tamper)
+    # leaf hashes, so the leaf mismatches remain.
+    path = _write_tree(tmp_path, tree)
+    before = path.read_bytes()
+    from core.belief_decay import apply_decay_to_tree
+    with pytest.raises(ValueError, match="refusing to modify"):
+        apply_decay_to_tree(str(path))
+    assert path.read_bytes() == before
+    assert kt.verify_tree_integrity(json.loads(before))[0] is False
+
+
 def test_migrate_leaf_hashes_does_not_mutate_a_failed_tree():
     created = "2026-01-15 12:00:00 UTC"
     leaf = {
@@ -1006,6 +1120,51 @@ def test_audit_snapshot_duplicate_key_fails_verification(tmp_path, monkeypatch):
     assert result["overall"] == "fail"
     assert result["layers"]["snapshot"]["status"] == "fail"
     assert "duplicate JSON key" in result["layers"]["snapshot"]["detail"]
+
+
+def test_audit_signature_duplicate_key_fails_verification(tmp_path, monkeypatch):
+    pytest.importorskip("nacl")
+    monkeypatch.setenv("PCIS_BASE_DIR", str(tmp_path))
+    monkeypatch.setenv("PCIS_KEY_DIR", str(tmp_path / "keys"))
+    data = tmp_path / "data"
+    data.mkdir()
+    tree = {"version": 1, "root_hash": "", "created": kt.now_utc(),
+            "last_updated": kt.now_utc(), "branches": {}}
+    for branch in kt.DEFAULT_BRANCHES:
+        tree["branches"][branch] = {"hash": "", "leaves": []}
+    kt.add_knowledge(tree, "technical", "schema two leaf", source="test", confidence=0.85)
+    _seal(tree)
+    (data / "tree.json").write_text(json.dumps(tree), encoding="utf-8")
+    from signing import generate_keypair, sign_root
+    generate_keypair(key_dir=str(tmp_path / "keys"))
+    sign_root()
+    from audit import create_bundle, verify_bundle
+    import zipfile
+    bundle = tmp_path / "sig.belief.bundle"
+    created = create_bundle(
+        str(data / "tree.json"),
+        str(data / "root_signature.json"),
+        str(data / "missing-journal.jsonl"),
+        str(tmp_path / "keys" / "pcis_signing.pub"),
+        str(bundle),
+    )
+    assert created["ok"], created
+    pub = str(tmp_path / "keys" / "pcis_signing.pub")
+    with zipfile.ZipFile(bundle) as zf:
+        other = {name: zf.read(name) for name in zf.namelist()}
+    sig = other["root_signature.json"].decode("utf-8")
+    assert '"root_hash":' in sig
+    # Second root_hash is the original, so last-key-wins would still verify.
+    other["root_signature.json"] = sig.replace(
+        '"root_hash":', '"root_hash": "' + ("ab" * 32) + '", "root_hash":', 1,
+    ).encode("utf-8")
+    with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, blob in other.items():
+            zf.writestr(name, blob)
+    result = verify_bundle(str(bundle), public_key_path=pub)
+    assert result["overall"] == "fail"
+    assert result["layers"]["signature"]["status"] == "fail"
+    assert "duplicate JSON key" in result["layers"]["signature"]["detail"]
 
 
 def test_audit_still_verifies_a_schema_1_snapshot(tmp_path, monkeypatch):

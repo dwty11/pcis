@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 try:
     from core.knowledge_tree import (
         add_knowledge,
+        assert_leaf_intact,
         compute_branch_hash,
         compute_root_hash,
         now_utc,
@@ -21,6 +22,7 @@ try:
 except ImportError:
     from knowledge_tree import (
         add_knowledge,
+        assert_leaf_intact,
         compute_branch_hash,
         compute_root_hash,
         now_utc,
@@ -87,6 +89,7 @@ def add_knowledge_as(tree, agent_id, branch, content, source, confidence):
     # has to be recomputed. Schema 1 ignores the field.
     for leaf in tree["branches"][branch]["leaves"]:
         if leaf["id"] == leaf_id:
+            assert_leaf_intact(leaf, branch)
             leaf["author"] = agent_id
             rehash_leaf(leaf, branch)
             break

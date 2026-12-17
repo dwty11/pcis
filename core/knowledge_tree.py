@@ -377,11 +377,47 @@ def expected_leaf_hash(leaf, branch):
     return hash_leaf_v2(leaf, branch)
 
 
+def assert_leaf_intact(leaf, branch):
+    """Raise ValueError if the stored hash does not match the leaf's schema.
+
+    Call this before changing any field that a later ``rehash_leaf`` would
+    bind. Rehashing a leaf that is already wrong replaces the evidence of
+    the tamper with a fresh digest, and ``verify`` then reports CLEAN.
+    """
+    leaf_id = leaf.get("id", "?") if type(leaf) is dict else "?"
+    try:
+        expected = expected_leaf_hash(leaf, branch)
+    except (KeyError, TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise ValueError(
+            f"refusing to modify leaf {leaf_id} in {branch}: {exc}"
+        ) from exc
+    if expected != (leaf.get("hash") if type(leaf) is dict else None):
+        raise ValueError(
+            f"refusing to modify leaf {leaf_id} in {branch}: "
+            "stored hash does not match its contents"
+        )
+
+
+def require_intact_tree(tree):
+    """Raise ValueError unless every stored hash in ``tree`` already verifies.
+
+    Disk writers call this before the first mutation so a later save cannot
+    seal a tampered leaf into a clean root.
+    """
+    ok, errors = verify_tree_integrity(tree)
+    if not ok:
+        raise ValueError(
+            "refusing to modify tree: integrity check failed: " + "; ".join(errors)
+        )
+
+
 def rehash_leaf(leaf, branch):
     """Write ``leaf['hash']`` from the leaf's schema. Returns the digest.
 
-    Schema 1 keeps the historical ``hash_leaf`` result, so a confidence or
-    prune update does not move a v1 hash. Schema 2 rebinds every present field.
+    Does not check the previous digest. Callers that change a field must
+    call ``assert_leaf_intact`` first. Schema 1 keeps the historical
+    ``hash_leaf`` result, so a confidence or prune update does not move a
+    v1 hash. Schema 2 rebinds every present field.
     """
     leaf["hash"] = expected_leaf_hash(leaf, branch)
     return leaf["hash"]
@@ -986,6 +1022,9 @@ def prune_leaf(tree, branch, leaf_id, hard=False, reason="manual"):
     leaves = tree["branches"][branch]["leaves"]
     for leaf in leaves:
         if leaf["id"] == leaf_id:
+            # A stored hash that does not match is evidence. Removing the
+            # leaf or rehashing it would erase that evidence.
+            assert_leaf_intact(leaf, branch)
             if hard:
                 tree["branches"][branch]["leaves"] = [
                     l for l in leaves if l["id"] != leaf_id
@@ -1306,12 +1345,18 @@ def cmd_prune(args):
     if len(args) < 2:
         print("Usage: --prune <branch> <leaf_id>")
         sys.exit(1)
-    with tree_lock() as tree:
-        if prune_leaf(tree, args[0], args[1]):
-            print(f"Pruned leaf {args[1]} from [{args[0]}]")
-            print(f"   New root: {tree['root_hash'][:24]}...")
-        else:
-            print(f"Leaf {args[1]} not found in [{args[0]}]")
+    try:
+        with tree_lock(strict_json=True) as tree:
+            require_intact_tree(tree)
+            pruned = prune_leaf(tree, args[0], args[1])
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
+    if pruned:
+        print(f"Pruned leaf {args[1]} from [{args[0]}]")
+        print(f"   New root: {tree['root_hash'][:24]}...")
+    else:
+        print(f"Leaf {args[1]} not found in [{args[0]}]")
 
 
 def cmd_link(args):
@@ -1428,9 +1473,13 @@ if __name__ == "__main__":
                 half_life = int(args[i + 2])
             if arg == "--dry-run":
                 dry_run = True
-        summary = apply_decay_to_tree(
-            half_life_days=half_life, dry_run=dry_run
-        )
+        try:
+            summary = apply_decay_to_tree(
+                half_life_days=half_life, dry_run=dry_run
+            )
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            sys.exit(1)
         mode = "DRY RUN" if dry_run else "APPLIED"
         print(f"\nBelief Decay ({mode}, half-life={half_life}d)")
         print(f"   Leaves updated: {summary['updated']}/{summary['total']}")

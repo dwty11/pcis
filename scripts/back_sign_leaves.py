@@ -38,10 +38,20 @@ def back_sign_tree(tree_path):
 
     Uses tree_lock() for safe concurrent access. Returns the count of leaves marked.
     """
-    from knowledge_tree import compute_root_hash, rehash_leaf, tree_lock
+    from knowledge_tree import (
+        assert_leaf_intact,
+        compute_root_hash,
+        rehash_leaf,
+        require_intact_tree,
+        tree_lock,
+    )
 
     count = 0
-    with tree_lock(path=tree_path) as tree:
+    with tree_lock(path=tree_path, strict_json=True) as tree:
+        # A leaf whose stored hash is already wrong must not be re-signed.
+        # Rehashing it would seal the tampered fields. The lock saves only
+        # when this block returns, so a refusal leaves the file untouched.
+        require_intact_tree(tree)
         # Captured before the fields are written. Schema 2 then rehashes,
         # so this value is the root being affirmed, not the post-rehash root.
         root_at_signing = compute_root_hash(tree)
@@ -50,6 +60,7 @@ def back_sign_tree(tree_path):
                 count += 1
                 if leaf.get("signed") is True and "root_at_signing" in leaf:
                     continue
+                assert_leaf_intact(leaf, branch_name)
                 leaf["signed"] = True
                 leaf["root_at_signing"] = root_at_signing
                 rehash_leaf(leaf, branch_name)
@@ -67,7 +78,11 @@ def main():
         print(f"Error: tree file not found: {args.tree}", file=sys.stderr)
         sys.exit(1)
 
-    count = back_sign_tree(args.tree)
+    try:
+        count = back_sign_tree(args.tree)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
     print(f"Back-signed {count} leaves in {args.tree}")
 
 
