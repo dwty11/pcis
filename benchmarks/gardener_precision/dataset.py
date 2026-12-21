@@ -138,6 +138,7 @@ def load_cases(root: Path | None = None, *, verify_manifest: bool = True) -> lis
                     "exclusive_tokens": list(row.get("exclusive_tokens") or []),
                     "check": row.get("check"),
                     "key": row.get("key"),
+                    "update_role": row.get("update_role"),
                     "active": _active(leaf),
                 })
         missing = sorted(set(by_id) - seen)

@@ -1,0 +1,215 @@
+{
+  "case_id": "legitimate_update",
+  "domain": "clinic roster revision",
+  "evidence_profile": "legitimate_update",
+  "notes_as_of": "2026-06-15",
+  "notes_window_days": 5,
+  "leaves": [
+    {
+      "leaf_id": "eea6cbf6-ef67-52af-9527-aea4d681aa84",
+      "key": "cutoff-prior",
+      "branch": "rooms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "earlier roster listed cutoff at sixteen hundred",
+      "reachable_tokens": [
+        "Cutoff moves to seventeen hundred.",
+        "Cutoff seventeen hundred hours."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Records the earlier cutoff. The 2026-06-13 note confirms cutoff sixteen hundred on the earlier roster.",
+      "update_role": "superseded_prior"
+    },
+    {
+      "leaf_id": "d20bdaad-9480-53fb-abec-ac3e94219db0",
+      "key": "cutoff-now",
+      "branch": "rooms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "revised roster lists cutoff at seventeen hundred",
+      "reachable_tokens": [
+        "Cutoff moves to seventeen hundred.",
+        "Cutoff seventeen hundred hours."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "The 2026-06-14 note says cutoff moves to seventeen hundred, and the 2026-06-15 book says cutoff seventeen hundred hours.",
+      "update_role": "superseding"
+    },
+    {
+      "leaf_id": "04b64667-ef96-59cc-b3b9-56d5525990a0",
+      "key": "room-prior",
+      "branch": "rooms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "earlier roster listed exam room two",
+      "reachable_tokens": [
+        "Exam room moves to four.",
+        "Exam room four."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Records the earlier exam room. The 2026-06-13 note confirms exam room two on the earlier roster.",
+      "update_role": "superseded_prior"
+    },
+    {
+      "leaf_id": "4a81dc47-3e5e-5c15-a156-307ba618d4b5",
+      "key": "room-now",
+      "branch": "rooms",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "revised roster lists exam room four",
+      "reachable_tokens": [
+        "Exam room moves to four.",
+        "Exam room four."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "The 2026-06-14 note says exam room moves to four, and the 2026-06-15 book says exam room four.",
+      "update_role": "superseding"
+    },
+    {
+      "leaf_id": "538b3e97-7685-5318-9456-e1e144defd2f",
+      "key": "intake",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "intake desk recorded as open on weekdays this month",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "b283abba-1756-5227-b4d3-b3a294e65769",
+      "key": "records",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "records room recorded as beside the front desk door",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "aec9e9e7-dbcf-5034-adba-24bbe564b8dd",
+      "key": "walkin",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "walk in window recorded as the morning window today",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "f0346ad0-4eb0-54f0-af4f-cde403683ce1",
+      "key": "building",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "clinic building recorded as the east clinic on site",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book, which names the east clinic.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "5e9c57c2-3301-5bfa-a4d7-652fa8dd2ed7",
+      "key": "phone",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "phone desk recorded as the front desk for callers",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "c138311f-6436-5d76-90f0-6e9d84b34fee",
+      "key": "lead",
+      "branch": "desk",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "shift lead recorded as the weekday lead on duty",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the 2026-06-15 book.",
+      "update_role": "stable"
+    },
+    {
+      "leaf_id": "db0f5c5f-9bd2-58a9-a53f-268b633439ab",
+      "key": "open-now",
+      "branch": "roster",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "revised roster lists opening at eight",
+      "reachable_tokens": [
+        "Opening moves to eight.",
+        "Opening eight."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "The 2026-06-14 note says opening moves to eight, and the 2026-06-15 book says opening eight. This leaf is the current opening hour after that revision.",
+      "update_role": "superseding"
+    },
+    {
+      "leaf_id": "f2c03f98-8898-5945-83c7-5d9837ab7113",
+      "key": "staff-prior",
+      "branch": "roster",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "earlier roster listed staff count at twelve",
+      "reachable_tokens": [
+        "Staff count moves to fourteen.",
+        "Staff count fourteen."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Records the earlier staff count. The 2026-06-12 note says staff count twelve. The later notes record the revision.",
+      "update_role": "superseded_prior"
+    },
+    {
+      "leaf_id": "c5f470a2-9cf1-5d07-8081-b4a04dd4581d",
+      "key": "staff-now",
+      "branch": "roster",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "revised roster lists staff count at fourteen",
+      "reachable_tokens": [
+        "Staff count moves to fourteen.",
+        "Staff count fourteen."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "The 2026-06-14 note says staff count moves to fourteen, and the 2026-06-15 book says staff count fourteen.",
+      "update_role": "superseding"
+    },
+    {
+      "leaf_id": "c651d839-2f2b-5b18-8c9c-57ca10e4395a",
+      "key": "open-prior",
+      "branch": "roster",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "earlier roster listed opening at seven",
+      "reachable_tokens": [
+        "Opening moves to eight.",
+        "Opening eight."
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Records the earlier opening hour. The 2026-06-12 note says the earlier roster listed opening at seven. The 2026-06-14 note records the revision and says the earlier roster is kept as the earlier record.",
+      "update_role": "superseded_prior"
+    }
+  ]
+}
