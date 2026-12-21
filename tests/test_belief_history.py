@@ -81,6 +81,9 @@ class TestRecordChange(unittest.TestCase):
         self.assertIn("timestamp", rec)
         self.assertIn("leaf_hash_before", rec)
         self.assertIn("leaf_hash_after", rec)
+        self.assertEqual(rec["history_schema"], 2)
+        self.assertIsNone(rec["prev_hash"])
+        self.assertEqual(len(rec["event_hash"]), 64)
 
     def test_all_valid_change_types(self):
         for ct in VALID_CHANGE_TYPES:

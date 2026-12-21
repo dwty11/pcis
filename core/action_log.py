@@ -175,9 +175,17 @@ def _apply_tree_feedback(belief_id, outcome_severity, tool_name, agent_id, descr
             else:
                 new_conf = old_conf
             if new_conf != old_conf:
+                hash_before = target_leaf.get("hash", "")
                 target_leaf["confidence"] = new_conf
                 # Schema 2 binds confidence. Schema 1's digest ignores it.
                 rehash_leaf(target_leaf, target_branch)
+                from belief_history import record_leaf_mutation
+                record_leaf_mutation(
+                    tree, target_leaf, "confidence_update",
+                    old_conf, new_conf,
+                    f"action outcome severity {outcome_severity}",
+                    hash_before,
+                )
             confidence_delta = round(new_conf - old_conf, 6)
 
             if outcome_severity > 0.8 and target_branch:

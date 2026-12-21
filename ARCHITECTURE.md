@@ -114,6 +114,8 @@ Five proof functions:
 
 Also provides `add_knowledge` (with input validation), `prune_leaf`, `diff_trees`, and a CLI for `--add`, `--show`, `--prune`, `--diff`, `--export`, `--root`, `--proof`, `--verify-proof` (which requires `--root` or `--cert`). Tree persists as `data/tree.json`.
 
+**`core/belief_history.py`** — Append-only transition log at `data/belief-history.json`. New records use `history_schema` 2: SHA-256 `event_hash` over the canonical payload (the same sorted-key, no-whitespace form as `core/events.py`) and `prev_hash` linking to the previous chained record. `leaf_hash_before` / `leaf_hash_after` bind the transition to the leaf digest under schema 1 or 2. Records with no chain fields are legacy and still verify. `pcis verify` checks a present history file together with the tree. `--min-history-schema 2` requires chained history. An external root anchor does not independently witness the history file.
+
 ---
 
 **`core/verify_memory.py`** — Integrity checking for the codebase itself, not the knowledge tree. Tracks a hardcoded list of core files, hashes each with SHA-256, and computes a Merkle-style root over all of them. On first run (`--init`), writes a manifest to `data/integrity/manifest.json`. On subsequent runs, recomputes all hashes and compares — any change is reported by filename. `--update` accepts the current state as the new baseline. `--status` returns CLEAN/CHANGED/MISSING for scripting. Run this at session start to verify your own code was not modified between sessions.

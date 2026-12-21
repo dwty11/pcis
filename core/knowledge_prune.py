@@ -314,12 +314,19 @@ def cmd_execute(yes=False, dry_run=False):
                 for leaf in branch["leaves"]:
                     if leaf["id"] == c["id"] and not leaf.get("pruned"):
                         assert_leaf_intact(leaf, c["branch"])
+                        hash_before = leaf.get("hash", "")
+                        was_pruned = bool(leaf.get("pruned"))
                         leaf["pruned"] = True
                         leaf["pruned_at"] = now_utc()
                         leaf["pruned_reason"] = "auto_flag: " + ", ".join(c["reasons"])
                         # Schema 1: digest unchanged. Schema 2: the prune is bound
                         # and the root moves when the lock saves the tree.
                         rehash_leaf(leaf, c["branch"])
+                        from belief_history import record_leaf_mutation
+                        record_leaf_mutation(
+                            tree, leaf, "pruned", was_pruned, True,
+                            leaf["pruned_reason"], hash_before,
+                        )
                         pruned += 1
                         break
     except ValueError as exc:
@@ -392,10 +399,17 @@ def cmd_review(yes=False, dry_run=False):
 
             if action == 'p':
                 assert_leaf_intact(leaf, branch_name)
+                hash_before = leaf.get("hash", "")
+                was_pruned = bool(leaf.get("pruned"))
                 leaf["pruned"] = True
                 leaf["pruned_at"] = now_utc()
                 leaf["pruned_reason"] = "interactive_review"
                 rehash_leaf(leaf, branch_name)
+                from belief_history import record_leaf_mutation
+                record_leaf_mutation(
+                    tree, leaf, "pruned", was_pruned, True,
+                    "interactive_review", hash_before,
+                )
                 actions["pruned"] += 1
                 if not yes:
                     print("  -> SOFT-PRUNED (schema-2 leaf rehashed)\n")
@@ -403,9 +417,16 @@ def cmd_review(yes=False, dry_run=False):
                 new_conf = input("  New confidence (0.0-1.0): ").strip()
                 try:
                     assert_leaf_intact(leaf, branch_name)
+                    hash_before = leaf.get("hash", "")
+                    old_conf = leaf.get("confidence")
                     leaf["confidence"] = validate_confidence(float(new_conf))
                     leaf["last_refreshed"] = now_utc()
                     rehash_leaf(leaf, branch_name)
+                    from belief_history import record_leaf_mutation
+                    record_leaf_mutation(
+                        tree, leaf, "refreshed", old_conf, leaf["confidence"],
+                        "interactive review refresh", hash_before,
+                    )
                     actions["refreshed"] += 1
                     print(f"  -> REFRESHED to {new_conf}\n")
                 except (ValueError, OverflowError):
