@@ -290,7 +290,9 @@ def cmd_verify(args):
     supplied from outside the tree file. A same-host copy of the root, or a
     signing key that lives beside the tree, is not an independent witness.
     An anchor does not prevent rollback to an older anchored tree. Synapse
-    authentication is not part of this command.
+    authentication is not part of this command. When a belief-history file
+    is present, hash-chained transition records are verified too; a legacy
+    unchained history still passes.
     """
     _set_base_dir(args)
     from knowledge_tree import (
@@ -371,6 +373,17 @@ def cmd_verify(args):
     ok, errors = verify_tree_integrity(
         tree, expected_root=expected, min_hash_schema=min_hash_schema,
     )
+    # Belief history is a separate file. A missing file is clean. Legacy
+    # unchained records stay accepted, matching a missing leaf hash_schema.
+    # Chained records are checked here so `pcis verify` covers transitions
+    # as well as the Merkle tree.
+    from belief_history import default_history_file, verify_history
+    history_path = default_history_file()
+    if os.path.exists(history_path):
+        hist_ok, hist_errors = verify_history(history_file=history_path, tree=tree)
+        if not hist_ok:
+            ok = False
+            errors.extend(hist_errors)
     root = compute_root_hash(tree)
     anchored = expected is not None
 
@@ -1016,7 +1029,9 @@ def main():
             "anchor or signing key is not an independent witness. An anchor does "
             "not prevent rollback to an older anchored tree. Synapse "
             "authentication (verify_synapses, combined_root_hash) is not part of "
-            "this command."
+            "this command. When data/belief-history.json is present, hash-chained "
+            "transition records are verified as well; a legacy unchained history "
+            "still passes."
         ),
     )
     p.add_argument("--expect-root", metavar="HEX", help="64-hex root the recomputed tree root must match")

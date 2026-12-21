@@ -101,12 +101,15 @@ def apply_decay_to_tree(tree_path=None, half_life_days=180, dry_run=False, now=N
                 drop = old_conf - new_conf
                 drops.append(drop)
                 assert_leaf_intact(leaf, branch_name)
+                hash_before = leaf.get("hash", "")
                 leaf["confidence"] = new_conf
                 # Schema 1 ignores confidence, so this digest does not move.
                 # Schema 2 binds it; the following save recomputes the roots.
                 rehash_leaf(leaf, branch_name)
                 updated += 1
-                decayed_leaves.append((leaf["id"], old_conf, new_conf))
+                decayed_leaves.append(
+                    (leaf["id"], old_conf, new_conf, hash_before, leaf.get("hash", ""))
+                )
 
     summary = {
         "updated": updated,
@@ -123,12 +126,14 @@ def apply_decay_to_tree(tree_path=None, half_life_days=180, dry_run=False, now=N
         # Record each decayed leaf in belief history
         try:
             from core.belief_history import record_change
-            for leaf_id, old_c, new_c in decayed_leaves:
+            for leaf_id, old_c, new_c, hash_before, hash_after in decayed_leaves:
                 record_change(
                     leaf_id, "decayed",
                     round(old_c, 6), round(new_c, 6),
                     f"time decay (half-life {half_life_days}d)",
                     tree, history_file=history_file,
+                    leaf_hash_before=hash_before,
+                    leaf_hash_after=hash_after,
                 )
         except Exception:
             pass  # history is advisory

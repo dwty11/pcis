@@ -43,7 +43,7 @@ PCIS is designed around seven recurring failure modes of production AI memory sy
 - [x] Belief traversal — BFS confidence assessment, stance classification (CONFIDENT / UNCERTAIN / CONTESTED / SUPERSEDED), plain-English reasoning
 - [x] Semantic search — embedding-based query via Ollama + nomic-embed-text, keyword fallback when unavailable
 - [x] Model-agnostic design — swap LLM without touching memory layer ([amended](#amendment--model-agnosticism): the *memory* is model-agnostic; cognition is not)
-- [x] Belief version history — append-only log (`belief_history.py`) of the confidence changes made by decay (`pcis decay`) and by adding a synapse through the Python API with `tree=`; gardener counters, direct adds, `knowledge_prune.py --review` refreshes and the demo server's recompute are not in this log
+- [x] Belief version history — append-only log (`belief_history.py`) of the confidence changes made by decay (`pcis decay`) and by adding a synapse through the Python API with `tree=`; new records are hash-chained (`prev_hash` + `event_hash`) and bound to the leaf digest; gardener counters, direct adds, `knowledge_prune.py --review` refreshes and the demo server's recompute are not in this log
 - [x] Demo UI — nine-tab Flask app, runs locally in 60 seconds
 
 ---

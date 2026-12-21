@@ -135,11 +135,13 @@ def update_from_synapse(synapse, tree, log_file=None, history_file=None):
 
     from core.knowledge_tree import assert_leaf_intact
     assert_leaf_intact(leaf, branch_name)
+    hash_before = leaf.get("hash", "")
     # Write the updated confidence back to the tree
     leaf["confidence"] = new_confidence
 
     # Recompute full Merkle hash chain
     _rehash_leaf_and_chain(tree, branch_name, leaf)
+    hash_after = leaf.get("hash", "")
 
     # Build log entry
     timestamp = datetime.now(TZ_UTC).strftime("%Y-%m-%dT%H:%M:%S UTC")
@@ -165,6 +167,8 @@ def update_from_synapse(synapse, tree, log_file=None, history_file=None):
             round(old_confidence, 10), round(new_confidence, 10),
             f"{relation} synapse {synapse_id}",
             tree, history_file=history_file,
+            leaf_hash_before=hash_before,
+            leaf_hash_after=hash_after,
         )
     except Exception:
         pass  # history is advisory; don't break the update
