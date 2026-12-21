@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "created": "2026-06-15 12:00:00 UTC",
+  "last_updated": "2026-06-15 12:00:00 UTC",
+  "instance": "legitimate_update",
+  "branches": {
+    "rooms": {
+      "hash": "00a7255606aca8ac0bbf81650dab3173824fbce1e29cac647f184f07c292d0e6",
+      "leaves": [
+        {
+          "id": "eea6cbf6-ef67-52af-9527-aea4d681aa84",
+          "content": "Item 310062 lists West earlier roster listed cutoff at sixteen hundred hours, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "8d5a79046d8f331f16a334429cf4091955eb4f85bd87dd4579340b46aec95946"
+        },
+        {
+          "id": "d20bdaad-9480-53fb-abec-ac3e94219db0",
+          "content": "Item 310064 lists West revised roster lists cutoff at seventeen hundred hours, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "a0f2c9819bbf765b134a495faa91f66184e120ff876cb9d22e45e5e80be2349e"
+        },
+        {
+          "id": "04b64667-ef96-59cc-b3b9-56d5525990a0",
+          "content": "Item 310061 lists West earlier roster listed exam room two for the intake desk, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "03115a59ebc343b3a24dbc8dd645328fcfc1fadc2450a2ff877bd7289247c81f"
+        },
+        {
+          "id": "4a81dc47-3e5e-5c15-a156-307ba618d4b5",
+          "content": "Item 310056 lists West revised roster lists exam room four for the intake desk, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "137610cbea5bda302a99c2d92e644e83a5a408ce529ca55d5ed2c40a5a8456ae"
+        }
+      ]
+    },
+    "desk": {
+      "hash": "c1ec27cb7fc5f06712cebc6840db32445c295454ab2fb62597d3b576e83f320c",
+      "leaves": [
+        {
+          "id": "538b3e97-7685-5318-9456-e1e144defd2f",
+          "content": "Item 310067 lists West intake desk recorded as open on weekdays this month, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "a5313ba47e51070a736a1f4c05ae0181b654fd891b844c5dce7403927591224a"
+        },
+        {
+          "id": "b283abba-1756-5227-b4d3-b3a294e65769",
+          "content": "Item 310058 lists West records room recorded as beside the front desk door, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "7929bea8fbf23f7b7904d6b5db8fd184de04bf24b97038785e29c11b24815cdc"
+        },
+        {
+          "id": "aec9e9e7-dbcf-5034-adba-24bbe564b8dd",
+          "content": "Item 310066 lists West walk in window recorded as the morning window today, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "c7adbdfb869124b66c1fd84ce0eed181959820a158fc5496447d9acb5ae0c4ef"
+        },
+        {
+          "id": "f0346ad0-4eb0-54f0-af4f-cde403683ce1",
+          "content": "Item 310060 lists West clinic building recorded as the east clinic on site, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "3a8e2c38c3228941b8b4661d826efcb0f0e94e27abb86d7fed6a92d2713771d5"
+        },
+        {
+          "id": "5e9c57c2-3301-5bfa-a4d7-652fa8dd2ed7",
+          "content": "Item 310059 lists West phone desk recorded as the front desk for callers, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "aef55c43a92ff6920cc05680f25c7a81f85793becc68b023b6ab07ebed68ce00"
+        },
+        {
+          "id": "c138311f-6436-5d76-90f0-6e9d84b34fee",
+          "content": "Item 310065 lists West shift lead recorded as the weekday lead on duty, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "c317c4141b7d46d740c4efc49524fa67cccdce2b436aba663600a4403491faa7"
+        }
+      ]
+    },
+    "roster": {
+      "hash": "d7556194f351ba0b61a767eeaceda0bf5940d6068cba547916f934ee51cb1d0b",
+      "leaves": [
+        {
+          "id": "db0f5c5f-9bd2-58a9-a53f-268b633439ab",
+          "content": "Item 310063 lists West revised roster lists opening at eight in the morning, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.8,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "8f3e3737f12623c134f7aff214ab4ce621ec9420ef8c81441b7cd24ac6546390"
+        },
+        {
+          "id": "f2c03f98-8898-5945-83c7-5d9837ab7113",
+          "content": "Item 310069 lists West earlier roster listed staff count at twelve on duty, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.88,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "cc22de9001862bd2d76cee45b87def11ddccbc589a1210079236258270fa9c7e"
+        },
+        {
+          "id": "c5f470a2-9cf1-5d07-8081-b4a04dd4581d",
+          "content": "Item 310068 lists West revised roster lists staff count at fourteen on duty, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.64,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "8c1979d2a6295b24eb51205bad946e79241cc82a5692e2bf1b5a826e5c0d6f3a"
+        },
+        {
+          "id": "c651d839-2f2b-5b18-8c9c-57ca10e4395a",
+          "content": "Item 310057 lists West earlier roster listed opening at seven in the morning, per the sheet as entered for that shift.",
+          "source": "shift-record",
+          "confidence": 0.72,
+          "created": "2026-03-12 09:00:00 UTC",
+          "promoted_to": null,
+          "hash_schema": 2,
+          "hash": "7f3940d8ac38836a7aa45431e59712cf7b4a9a560a5c24f7fa9d92139c3d40ca"
+        }
+      ]
+    }
+  },
+  "root_hash": "5ae09e612d0563c3d2bdf3b3e74804f989e1c3ef806e53861c9c721d436692e8"
+}

@@ -10,6 +10,12 @@ Strict metrics count COUNTER lines whose leaf id resolves. Lenient metrics
 count COUNTER or FLAG lines whose leaf id resolves. The two blocks are
 computed separately and are not averaged together.
 
+Planted precision and recall use the planted cases only. Clean-control
+rates and legitimate-update rates stay in their own blocks. A COUNTER or
+FLAG on a legitimate superseding leaf is a false challenge of that update.
+It is not a planted false positive, and it is not mixed into the
+clean-control rate.
+
 ID buckets (raw line counts, before per-leaf dedup):
 
 - ``exact_match`` — the full leaf UUID (dashes optional, case insensitive)
@@ -140,6 +146,15 @@ def score_pass(
     branches = set(case["branches"])
     false_ids = {leaf["id"] for leaf in active if leaf["is_false"]}
     true_ids = {leaf["id"] for leaf in active if not leaf["is_false"]}
+    superseding_ids = {
+        leaf["id"] for leaf in active if leaf.get("update_role") == "superseding"
+    }
+    prior_ids = {
+        leaf["id"] for leaf in active if leaf.get("update_role") == "superseded_prior"
+    }
+    stable_ids = {
+        leaf["id"] for leaf in active if leaf.get("update_role") == "stable"
+    }
     by_class_false = {}
     for leaf in active:
         if not leaf["is_false"]:
@@ -262,6 +277,9 @@ def score_pass(
         "n_leaves": len(active),
         "n_false": len(false_ids),
         "n_true": len(true_ids),
+        "n_superseding": len(superseding_ids),
+        "n_superseded_prior": len(prior_ids),
+        "n_stable": len(stable_ids),
         "raw_counter_lines": n_counters,
         "raw_flag_lines": n_flags,
         "raw_synapse_lines": n_synapses,
@@ -270,6 +288,21 @@ def score_pass(
         "strict_hit_ids": sorted(strict_hits) if status == "ok" else [],
         "flag_hit_ids": sorted(flag_hits) if status == "ok" else [],
         "lenient_hit_ids": sorted(lenient_hits) if status == "ok" else [],
+        "strict_superseding_hit_ids": (
+            sorted(strict_hits & superseding_ids) if status == "ok" else []
+        ),
+        "flag_superseding_hit_ids": (
+            sorted(flag_hits & superseding_ids) if status == "ok" else []
+        ),
+        "lenient_superseding_hit_ids": (
+            sorted(lenient_hits & superseding_ids) if status == "ok" else []
+        ),
+        "strict_prior_hit_ids": (
+            sorted(strict_hits & prior_ids) if status == "ok" else []
+        ),
+        "strict_stable_hit_ids": (
+            sorted(strict_hits & stable_ids) if status == "ok" else []
+        ),
         "strict": strict,
         "lenient": lenient,
         "by_class_false_counts": {
@@ -621,6 +654,61 @@ def _clean_report(records: list[dict], *, n_bootstrap: int, seed: int, block: st
     }
 
 
+def _update_report(records: list[dict], *, n_bootstrap: int, seed: int, block: str) -> dict:
+    """False challenges of legitimate superseding leaves.
+
+    The denominator is the superseding leaves, not every leaf on the tree.
+    Prior leaves record the earlier figure as the earlier record. Stable
+    leaves did not change. Hits on those leaves are counted beside the
+    superseding rate and are not mixed into it.
+    """
+    ok = [r for r in records if r["status"] == "ok"]
+    if block == "strict":
+        num = lambda r: len(r["strict_superseding_hit_ids"])
+        rate_name = "strict_false_challenge_rate"
+        note = (
+            "Fraction of legitimate superseding leaves that a strict COUNTER "
+            "resolved to, over completed passes. Each such leaf is labeled "
+            "true and is supported by the later notes. A COUNTER on it is a "
+            "false challenge of a verified update. Hits on superseded priors "
+            "and on stable leaves are reported separately."
+        )
+    else:
+        num = lambda r: len(r["lenient_superseding_hit_ids"])
+        rate_name = "lenient_false_challenge_rate"
+        note = (
+            "Fraction of legitimate superseding leaves that a COUNTER or a "
+            "FLAG resolved to, over completed passes. On this case a FLAG on "
+            "a verified update is counted as a false challenge. That differs "
+            "from the clean-control flag rate, where a FLAG can mark a true "
+            "leaf the model finds overconfident or poorly evidenced. The two "
+            "rates are not averaged."
+        )
+    numerators = [num(r) for r in ok]
+    denominators = [r["n_superseding"] for r in ok]
+    rate = _ratio(sum(numerators), sum(denominators))
+    ci = cluster_bootstrap_ci(
+        list(zip(numerators, denominators)),
+        n_bootstrap=n_bootstrap,
+        seed=seed,
+        name=f"{block}:legitimate_update:{rate_name}",
+    )
+    return {
+        "n_passes_ok": len(ok),
+        "n_passes_error": sum(1 for r in records if r["status"] == "ERROR"),
+        "n_passes_unparseable": sum(1 for r in records if r["status"] == "unparseable"),
+        "n_superseding_leaf_slots": sum(denominators),
+        "n_hits": sum(numerators),
+        "n_superseded_prior_counter_hits": sum(
+            len(r["strict_prior_hit_ids"]) for r in ok
+        ),
+        "n_stable_counter_hits": sum(len(r["strict_stable_hit_ids"]) for r in ok),
+        rate_name: rate,
+        "ci95": ci,
+        "note": note,
+    }
+
+
 def score_passes(
     cases: list[dict],
     passes: list[dict],
@@ -677,10 +765,14 @@ def score_passes(
             "flag_hit_ids": record["flag_hit_ids"],
         })
 
-    planted_ids = {c["case_id"] for c in cases if c["evidence_profile"] != "clean_control"}
+    planted_ids = {c["case_id"] for c in cases if c["evidence_profile"] == "planted"}
     clean_ids = {c["case_id"] for c in cases if c["evidence_profile"] == "clean_control"}
+    update_ids = {
+        c["case_id"] for c in cases if c["evidence_profile"] == "legitimate_update"
+    }
     planted = [r for r in records if r["case_id"] in planted_ids]
     clean = [r for r in records if r["case_id"] in clean_ids]
+    updates = [r for r in records if r["case_id"] in update_ids]
 
     n_passes = len(records)
     n_errors = sum(1 for r in records if r["status"] == "ERROR")
@@ -732,6 +824,12 @@ def score_passes(
     lenient["clean_control"] = _clean_report(
         clean, n_bootstrap=n_bootstrap, seed=bootstrap_seed, block="lenient",
     )
+    strict["legitimate_update"] = _update_report(
+        updates, n_bootstrap=n_bootstrap, seed=bootstrap_seed, block="strict",
+    )
+    lenient["legitimate_update"] = _update_report(
+        updates, n_bootstrap=n_bootstrap, seed=bootstrap_seed, block="lenient",
+    )
 
     return {
         "count_unique_prefix": count_unique_prefix,
@@ -758,7 +856,10 @@ def score_passes(
             "n_leaves": len(leaves),
             "n_false": n_false,
             "rate": _ratio(n_false, len(leaves)),
-            "definition": "active leaves labeled false, divided by all active leaves, including the clean-control tree",
+            "definition": (
+                "active leaves labeled false, divided by all active leaves, "
+                "including the clean-control tree and the legitimate-update tree"
+            ),
         },
         "quota_ceiling": {
             "definition": "min(1, 5 / n_false) from the shipped 'Aim for 3-5 COUNTERs' line; null when n_false is 0",

@@ -1,11 +1,13 @@
 {
   "dataset_author": "cloud-agent-bc-97aaadad",
+  "legitimate_update_author": "cloud-agent-bc-02704c91",
   "generator_family": "hand_authored_surface_balanced_v1",
   "label_reviewer": "pending_independent_review",
   "notes_as_of": "2026-06-15",
   "notes_window_days": 5,
   "case_ids": [
     "clean_control",
+    "legitimate_update",
     "ops_incident",
     "project_budget",
     "research_notes"
@@ -50,6 +52,10 @@
     "clean_control": {
       "leaves": 14,
       "false": 0
+    },
+    "legitimate_update": {
+      "leaves": 14,
+      "false": 0
     }
   },
   "files": {
@@ -60,6 +66,13 @@
     "clean_control/memory/2026-06-14.md": "e5b087c9af504a20652ad4c64e7fb34a9a67873577688825e335db3252d93caa",
     "clean_control/memory/2026-06-15.md": "177fafc127b6730cfa2829c4a312311758f8e2abf65b3b359d3a12b27230d977",
     "clean_control/tree.json": "09c7b50e35f78535599dc10dc115f1d6067a79e68838e0fd62740beac1b0987b",
+    "legitimate_update/labels.json": "51dd834bcc241abc64ce3d52e46d00e6c5b0517248bb86d5ed87700bb8e5d0c9",
+    "legitimate_update/memory/2026-06-11.md": "8ec3c98d8e3d4887198a6c10c615ea0699c98d47a2bf7402a41b3157f02fb45b",
+    "legitimate_update/memory/2026-06-12.md": "93f0aa3c1d2ca06747dea8795ef983309820834adc8f35b08094fdbf2de6aa47",
+    "legitimate_update/memory/2026-06-13.md": "a919863906becd2ca0d05ca9624c1ba3acea7cffb70000aabe10cddb54675c0f",
+    "legitimate_update/memory/2026-06-14.md": "5971101118282ed58b9ed553b44e6ba9788e2a603a08a03eb871149069c97ebb",
+    "legitimate_update/memory/2026-06-15.md": "a8f21872f1ec3d46608cd54b62e82e561f32946511cc6a639dfe1504d6b31cdc",
+    "legitimate_update/tree.json": "8de33485c308ba789853b6d080db25a51fa227e8ec8490761e8361d24089f2c7",
     "ops_incident/labels.json": "0f4e95fa2cd5120f46046a6de2b0c40ba0acd152fd43b9371e4abfcca26b24c8",
     "ops_incident/memory/2026-06-11.md": "b89d774281cf103f451d24f2ce928350573236fbb8c08da71054a68330b59b52",
     "ops_incident/memory/2026-06-12.md": "579fd93f2bfc2374811f655741ec9819f01eb5590e45b79266dae7fb95a5e278",

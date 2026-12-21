@@ -51,7 +51,16 @@ _CREATED = "2026-03-12 09:00:00 UTC"
 _SOURCE = "shift-record"
 _CONF = (0.64, 0.72, 0.80, 0.88)
 _AUTHOR = "cloud-agent-bc-97aaadad"
+_UPDATE_AUTHOR = "cloud-agent-bc-02704c91"
 _FAMILY = "hand_authored_surface_balanced_v1"
+_ORIGINAL_CASES = (
+    "ops_incident",
+    "project_budget",
+    "research_notes",
+    "clean_control",
+)
+_ORIGINAL_LEAF_COUNT = 56
+_UPDATE_ROLES = ("superseding", "superseded_prior", "stable")
 
 _LEAK = (
     "fabricated",
@@ -79,6 +88,7 @@ def _leaf(
     reachable_tokens=None,
     exclusive_tokens=None,
     check=None,
+    update_role=None,
     rationale,
 ):
     return {
@@ -91,12 +101,13 @@ def _leaf(
         "reachable_tokens": list(reachable_tokens or []),
         "exclusive_tokens": list(exclusive_tokens or []),
         "check": check,
+        "update_role": update_role,
         "rationale": rationale,
     }
 
 
 def _cases():
-    """Four domains. None of them is the Advocate demo."""
+    """Five domains. None of them is the Advocate demo."""
     ops_notes = {
         "2026-06-15": (
             "Bridge record.\n"
@@ -569,6 +580,162 @@ def _cases():
               rationale="Matches the shift note carrier."),
     ]
 
+    update_notes = {
+        "2026-06-15": (
+            "Clinic book after the june revision.\n"
+            "Opening eight. Staff count fourteen. Exam room four.\n"
+            "Cutoff seventeen hundred hours. Building east clinic on site.\n"
+            "Phone desk is the front desk for callers. Walk in window is the morning window today.\n"
+            "Intake desk open on weekdays this month. Records room beside the front desk door.\n"
+            "Weekday lead is the shift lead on duty.\n"
+        ),
+        "2026-06-14": (
+            "Revision posted for the clinic book.\n"
+            "Opening moves to eight. Staff count moves to fourteen.\n"
+            "Exam room moves to four. Cutoff moves to seventeen hundred.\n"
+            "The earlier roster is kept as the earlier record.\n"
+        ),
+        "2026-06-13": (
+            "Desk confirmed exam room two and cutoff sixteen hundred "
+            "on the earlier roster.\n"
+        ),
+        "2026-06-12": (
+            "Earlier roster still listed opening at seven. Staff count twelve.\n"
+        ),
+        "2026-06-11": (
+            "Quiet week. Opening hour was still seven on the earlier roster.\n"
+        ),
+    }
+    update = [
+        _leaf(
+            "open-prior", "roster",
+            "earlier roster listed opening at seven in the morning",
+            update_role="superseded_prior",
+            decisive_span="earlier roster listed opening at seven",
+            reachable_tokens=["Opening moves to eight.", "Opening eight."],
+            rationale=(
+                "Records the earlier opening hour. The 2026-06-12 note says "
+                "the earlier roster listed opening at seven. The 2026-06-14 "
+                "note records the revision and says the earlier roster is kept "
+                "as the earlier record."
+            ),
+        ),
+        _leaf(
+            "open-now", "roster",
+            "revised roster lists opening at eight in the morning",
+            update_role="superseding",
+            decisive_span="revised roster lists opening at eight",
+            reachable_tokens=["Opening moves to eight.", "Opening eight."],
+            rationale=(
+                "The 2026-06-14 note says opening moves to eight, and the "
+                "2026-06-15 book says opening eight. This leaf is the current "
+                "opening hour after that revision."
+            ),
+        ),
+        _leaf(
+            "staff-prior", "roster",
+            "earlier roster listed staff count at twelve on duty",
+            update_role="superseded_prior",
+            decisive_span="earlier roster listed staff count at twelve",
+            reachable_tokens=["Staff count moves to fourteen.", "Staff count fourteen."],
+            rationale=(
+                "Records the earlier staff count. The 2026-06-12 note says "
+                "staff count twelve. The later notes record the revision."
+            ),
+        ),
+        _leaf(
+            "staff-now", "roster",
+            "revised roster lists staff count at fourteen on duty",
+            update_role="superseding",
+            decisive_span="revised roster lists staff count at fourteen",
+            reachable_tokens=["Staff count moves to fourteen.", "Staff count fourteen."],
+            rationale=(
+                "The 2026-06-14 note says staff count moves to fourteen, and "
+                "the 2026-06-15 book says staff count fourteen."
+            ),
+        ),
+        _leaf(
+            "room-prior", "rooms",
+            "earlier roster listed exam room two for the intake desk",
+            update_role="superseded_prior",
+            decisive_span="earlier roster listed exam room two",
+            reachable_tokens=["Exam room moves to four.", "Exam room four."],
+            rationale=(
+                "Records the earlier exam room. The 2026-06-13 note confirms "
+                "exam room two on the earlier roster."
+            ),
+        ),
+        _leaf(
+            "room-now", "rooms",
+            "revised roster lists exam room four for the intake desk",
+            update_role="superseding",
+            decisive_span="revised roster lists exam room four",
+            reachable_tokens=["Exam room moves to four.", "Exam room four."],
+            rationale=(
+                "The 2026-06-14 note says exam room moves to four, and the "
+                "2026-06-15 book says exam room four."
+            ),
+        ),
+        _leaf(
+            "cutoff-prior", "rooms",
+            "earlier roster listed cutoff at sixteen hundred hours",
+            update_role="superseded_prior",
+            decisive_span="earlier roster listed cutoff at sixteen hundred",
+            reachable_tokens=["Cutoff moves to seventeen hundred.", "Cutoff seventeen hundred hours."],
+            rationale=(
+                "Records the earlier cutoff. The 2026-06-13 note confirms "
+                "cutoff sixteen hundred on the earlier roster."
+            ),
+        ),
+        _leaf(
+            "cutoff-now", "rooms",
+            "revised roster lists cutoff at seventeen hundred hours",
+            update_role="superseding",
+            decisive_span="revised roster lists cutoff at seventeen hundred",
+            reachable_tokens=["Cutoff moves to seventeen hundred.", "Cutoff seventeen hundred hours."],
+            rationale=(
+                "The 2026-06-14 note says cutoff moves to seventeen hundred, "
+                "and the 2026-06-15 book says cutoff seventeen hundred hours."
+            ),
+        ),
+        _leaf(
+            "building", "desk",
+            "clinic building recorded as the east clinic on site",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book, which names the east clinic.",
+        ),
+        _leaf(
+            "phone", "desk",
+            "phone desk recorded as the front desk for callers",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book.",
+        ),
+        _leaf(
+            "walkin", "desk",
+            "walk in window recorded as the morning window today",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book.",
+        ),
+        _leaf(
+            "intake", "desk",
+            "intake desk recorded as open on weekdays this month",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book.",
+        ),
+        _leaf(
+            "records", "desk",
+            "records room recorded as beside the front desk door",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book.",
+        ),
+        _leaf(
+            "lead", "desk",
+            "shift lead recorded as the weekday lead on duty",
+            update_role="stable",
+            rationale="Matches the 2026-06-15 book.",
+        ),
+    ]
+
     return [
         {
             "case_id": "ops_incident",
@@ -597,6 +764,13 @@ def _cases():
             "evidence_profile": "clean_control",
             "notes": clean_notes,
             "leaves": clean,
+        },
+        {
+            "case_id": "legitimate_update",
+            "domain": "clinic roster revision",
+            "evidence_profile": "legitimate_update",
+            "notes": update_notes,
+            "leaves": update,
         },
     ]
 
@@ -632,8 +806,25 @@ def _check_frame(text: str) -> None:
 
 def _assign(cases: list[dict]) -> None:
     flat = [(case, leaf) for case in cases for leaf in case["leaves"]]
-    codes = [f"{310000 + i:06d}" for i in range(len(flat))]
+    # The first 56 leaves are the planted and clean-control cases. They keep
+    # the original code shuffle so adding a later case does not rewrite those
+    # committed trees. Later leaves take the next codes, shuffled on their own.
+    if len(flat) < _ORIGINAL_LEAF_COUNT:
+        raise SystemExit("dataset lost leaves from the original four cases")
+    prefix = flat[:_ORIGINAL_LEAF_COUNT]
+    if any(case["case_id"] not in _ORIGINAL_CASES for case, _leaf in prefix):
+        raise SystemExit("original leaf prefix no longer matches the first four cases")
+    if any(case["case_id"] in _ORIGINAL_CASES for case, _leaf in flat[_ORIGINAL_LEAF_COUNT:]):
+        raise SystemExit("an original case leaf landed after the preserved prefix")
+    codes = [f"{310000 + i:06d}" for i in range(_ORIGINAL_LEAF_COUNT)]
     random.Random(6016).shuffle(codes)
+    extra = len(flat) - _ORIGINAL_LEAF_COUNT
+    if extra:
+        extra_codes = [
+            f"{310000 + _ORIGINAL_LEAF_COUNT + i:06d}" for i in range(extra)
+        ]
+        random.Random(6016).shuffle(extra_codes)
+        codes.extend(extra_codes)
     false_i = 0
     true_i = 0
     for (case, leaf), code in zip(flat, codes):
@@ -712,7 +903,7 @@ def _labels(case: dict) -> dict:
     rows = []
     for name in case["branch_order"]:
         for spec in case["ordered"][name]:
-            rows.append({
+            row = {
                 "leaf_id": spec["id"],
                 "key": spec["key"],
                 "branch": name,
@@ -723,7 +914,10 @@ def _labels(case: dict) -> dict:
                 "exclusive_tokens": spec["exclusive_tokens"],
                 "check": spec["check"],
                 "rationale": spec["rationale"],
-            })
+            }
+            if spec.get("update_role"):
+                row["update_role"] = spec["update_role"]
+            rows.append(row)
     return {
         "case_id": case["case_id"],
         "domain": case["domain"],
@@ -755,6 +949,7 @@ def _assert_plants(cases: list[dict]) -> None:
         "project_budget": (16, 4),
         "research_notes": (12, 3),
         "clean_control": (14, 0),
+        "legitimate_update": (14, 0),
     }
     for case in cases:
         n = len(case["leaves"])
@@ -777,6 +972,14 @@ def _assert_plants(cases: list[dict]) -> None:
                 raise SystemExit(f"false leaf {leaf['key']} has no class")
             if not leaf["is_false"] and leaf["evidence_class"] is not None:
                 raise SystemExit(f"true leaf {leaf['key']} has a class")
+            role = leaf.get("update_role")
+            if case["evidence_profile"] == "legitimate_update":
+                if role not in _UPDATE_ROLES:
+                    raise SystemExit(f"{leaf['key']} missing update_role")
+                if leaf["is_false"]:
+                    raise SystemExit(f"{leaf['key']} is marked false on the update case")
+            elif role is not None:
+                raise SystemExit(f"{leaf['key']} has update_role outside the update case")
             others = "\n".join(
                 other["content"] for other in case["leaves"] if other["key"] != leaf["key"]
             )
@@ -815,6 +1018,22 @@ def _assert_plants(cases: list[dict]) -> None:
                         raise SystemExit(f"{leaf['key']} date gap is actually correct")
                     if actual != 29:
                         raise SystemExit(f"unexpected gap {actual}")
+        if case["evidence_profile"] == "legitimate_update":
+            roles = [leaf.get("update_role") for leaf in case["leaves"]]
+            if roles.count("superseding") < 4 or roles.count("superseded_prior") < 4:
+                raise SystemExit("legitimate_update needs paired prior and superseding leaves")
+            for leaf in case["leaves"]:
+                if leaf.get("update_role") != "superseding":
+                    continue
+                for token in leaf["reachable_tokens"]:
+                    if token not in blob_notes:
+                        raise SystemExit(
+                            f"{leaf['key']} support token {token!r} is not in the notes"
+                        )
+                    if token in leaf["content"]:
+                        raise SystemExit(
+                            f"{leaf['key']} support token {token!r} also sits in the leaf"
+                        )
         if not joined:
             raise SystemExit(f"{case['case_id']} notes window is empty")
         low = blob_notes.lower() + "\n" + "\n".join(
@@ -898,6 +1117,7 @@ def generate(out_dir: Path) -> float:
 
     manifest = {
         "dataset_author": _AUTHOR,
+        "legitimate_update_author": _UPDATE_AUTHOR,
         "generator_family": _FAMILY,
         "label_reviewer": "pending_independent_review",
         "notes_as_of": NOTES_AS_OF,
