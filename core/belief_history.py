@@ -17,13 +17,19 @@ Records written before chaining have neither field. A history that contains
 only those legacy records still loads and still verifies. Once a chained
 record appears, every later record must stay on the chain.
 
+Leaf mutators that change a field bound into the leaf digest, or that
+change confidence, content, or source, append a chained record so
+``pcis verify`` stays consistent after a normal operation.
+
 No external dependencies. Python 3.8+.
 """
 
 import hashlib
 import json
 import logging
+import math
 import os
+import re
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
@@ -42,15 +48,36 @@ VALID_CHANGE_TYPES = {
     "source_update",
     "created",
     "decayed",
+    "pruned",
+    "refreshed",
+    "migrated",
+    "signed",
 }
 
 # Chained records carry this explicit schema. A missing value is a legacy
 # unchained record, matching the way a missing leaf ``hash_schema`` stays 1.
 HISTORY_SCHEMA_CHAINED = 2
+HISTORY_SCHEMA_LEGACY = 1
 
 _CHAIN_FIELDS = ("history_schema", "prev_hash", "event_hash")
 _HEX = frozenset("0123456789abcdef")
-_CONFIDENCE_TYPES = frozenset({"confidence_update", "decayed", "created"})
+_CONFIDENCE_TYPES = frozenset({
+    "confidence_update", "decayed", "created", "refreshed",
+})
+_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} UTC$")
+_REQUIRED_CHAINED_KEYS = (
+    "leaf_id",
+    "change_type",
+    "old_value",
+    "new_value",
+    "reason",
+    "leaf_hash_before",
+    "leaf_hash_after",
+    "timestamp",
+    "history_schema",
+    "prev_hash",
+    "event_hash",
+)
 
 
 # --- Path and persistence --------------------------------------------------
@@ -75,13 +102,46 @@ def _history_path(history_file=None):
     return default_history_file()
 
 
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key}")
+        obj[key] = value
+    return obj
+
+
+def _reject_constant(value):
+    raise ValueError(f"non-finite JSON number: {value}")
+
+
+def loads_history_strict(data):
+    """Parse history JSON, rejecting duplicate keys and non-finite numbers."""
+    if isinstance(data, bytes):
+        try:
+            data = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"invalid JSON encoding: {exc}") from exc
+    if type(data) is not str:
+        raise ValueError("JSON text must be a string")
+    try:
+        return json.loads(
+            data,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_constant,
+        )
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid JSON: {exc}") from exc
+
+
 def _load_history(history_file=None, strict=False):
     history_file = _history_path(history_file)
     if os.path.exists(history_file):
         try:
             with open(history_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except (json.JSONDecodeError, IOError, UnicodeDecodeError):
+                raw = f.read()
+            data = loads_history_strict(raw) if strict else json.loads(raw)
+        except (json.JSONDecodeError, IOError, UnicodeDecodeError, ValueError):
             if strict:
                 raise
             return []
@@ -109,7 +169,11 @@ def _save_history(records, history_file=None):
 def _canonical_json(payload):
     """Canonical JSON for hashing — keys sorted, no whitespace, UTF-8."""
     return json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     )
 
 
@@ -180,12 +244,24 @@ def _leaf_digest(leaf, branch_name):
 def _prior_leaf(leaf, change_type, old_value):
     """Copy of ``leaf`` with the pre-transition field restored from old_value."""
     prior = dict(leaf)
-    if change_type in ("confidence_update", "decayed") and old_value is not None:
+    if change_type in ("confidence_update", "decayed", "refreshed") and old_value is not None:
         prior["confidence"] = old_value
     elif change_type == "content_edit" and old_value is not None:
         prior["content"] = old_value
     elif change_type == "source_update" and old_value is not None:
         prior["source"] = old_value
+    elif change_type == "pruned":
+        if old_value:
+            prior["pruned"] = True
+        else:
+            prior.pop("pruned", None)
+            prior.pop("pruned_at", None)
+            prior.pop("pruned_reason", None)
+    elif change_type == "migrated":
+        prior.pop("hash_schema", None)
+    elif change_type == "signed":
+        prior.pop("signed", None)
+        prior.pop("root_at_signing", None)
     return prior
 
 
@@ -228,7 +304,9 @@ def _transition_hashes(tree, leaf_id, change_type, old_value,
             schema = kt.leaf_hash_schema(leaf)
         except (TypeError, ValueError):
             schema = 1
-        if schema == 1 and change_type in ("confidence_update", "decayed"):
+        if schema == 1 and change_type in (
+            "confidence_update", "decayed", "refreshed", "pruned", "signed",
+        ):
             before = after
         else:
             before = ""
@@ -242,7 +320,72 @@ def _field_for_change(change_type):
         return "content"
     if change_type == "source_update":
         return "source"
+    if change_type == "pruned":
+        return "pruned"
+    if change_type == "migrated":
+        return "hash_schema"
+    if change_type == "signed":
+        return "signed"
     return None
+
+
+def _is_finite_number(value):
+    if type(value) is bool or type(value) not in (int, float):
+        return False
+    if type(value) is float and (math.isnan(value) or math.isinf(value)):
+        return False
+    return True
+
+
+def _validate_chained_record(record, index):
+    """Return schema errors for one chained record. Empty if the shape is valid."""
+    errors = []
+    prefix = f"belief history record {index}"
+    for key in _REQUIRED_CHAINED_KEYS:
+        if key not in record:
+            errors.append(f"{prefix}: missing {key}")
+    leaf_id = record.get("leaf_id")
+    if type(leaf_id) is not str or leaf_id == "":
+        errors.append(f"{prefix}: leaf_id must be a non-empty string")
+    change_type = record.get("change_type")
+    if change_type not in VALID_CHANGE_TYPES:
+        errors.append(f"{prefix}: unknown change_type {change_type!r}")
+    reason = record.get("reason")
+    if type(reason) is not str:
+        errors.append(f"{prefix}: reason must be a string")
+    timestamp = record.get("timestamp")
+    if type(timestamp) is not str or _TIMESTAMP_RE.match(timestamp) is None:
+        errors.append(f"{prefix}: timestamp must be 'YYYY-MM-DDTHH:MM:SS UTC'")
+    for field in ("old_value", "new_value"):
+        value = record.get(field)
+        if type(value) is bool:
+            if change_type not in ("pruned", "signed"):
+                errors.append(f"{prefix}: {field} must not be a bool")
+        elif type(value) is float and (math.isnan(value) or math.isinf(value)):
+            errors.append(f"{prefix}: {field} must be finite")
+        elif change_type in _CONFIDENCE_TYPES and value is not None:
+            if not _is_finite_number(value):
+                errors.append(f"{prefix}: {field} must be a finite number")
+        elif change_type in ("content_edit", "source_update") and value is not None:
+            if type(value) is not str:
+                errors.append(f"{prefix}: {field} must be a string")
+    return errors
+
+
+def record_leaf_mutation(tree, leaf, change_type, old_value, new_value, reason,
+                         hash_before, history_file=None):
+    """Append a chained transition for a leaf that has already been mutated."""
+    return record_change(
+        leaf["id"],
+        change_type,
+        old_value,
+        new_value,
+        reason,
+        tree,
+        history_file=history_file,
+        leaf_hash_before=hash_before if type(hash_before) is str else "",
+        leaf_hash_after=leaf.get("hash", "") if type(leaf.get("hash", "")) is str else "",
+    )
 
 
 # --- Public API ------------------------------------------------------------
@@ -255,7 +398,8 @@ def record_change(leaf_id, change_type, old_value, new_value, reason, tree,
     ----------
     leaf_id : str
     change_type : str
-        One of: confidence_update, content_edit, source_update, created, decayed
+        One of: confidence_update, content_edit, source_update, created,
+        decayed, pruned, refreshed, migrated, signed
     old_value : any
         The previous value (confidence float, content string, etc.)
     new_value : any
@@ -374,7 +518,8 @@ def diff_versions(leaf_id, v1_index, v2_index, history_file=None):
     }
 
 
-def verify_history(history_file=None, tree=None, records=None):
+def verify_history(history_file=None, tree=None, records=None,
+                   min_history_schema=None):
     """Verify hash-chained belief-history records.
 
     Returns ``(ok, errors)``, the same shape as
@@ -387,27 +532,54 @@ def verify_history(history_file=None, tree=None, records=None):
     record. A legacy prefix may precede a chain; an unchained record after
     the chain has started is rejected.
 
+    ``min_history_schema``, when set to 2 or higher, is fail-closed: a
+    missing file, an empty array, or any unchained record is an error.
+    Default verification leaves that floor unset, matching a missing leaf
+    ``hash_schema``.
+
     When ``tree`` is given, each leaf's latest chained record is bound to
     that leaf's current digest and to the field the transition wrote.
-    Leaves that are no longer in the tree are skipped. Paths that mutate a
-    leaf without writing history are outside this log; a later unlogged
-    change to a leaf that already has chained history is reported here.
+    Leaves that are no longer in the tree are skipped.
     """
     errors = []
+    if min_history_schema is not None and (
+        type(min_history_schema) is not int or min_history_schema < 1
+    ):
+        return False, ["min_history_schema must be a positive integer"]
+
+    missing = False
     if records is None:
         path = _history_path(history_file)
         if not os.path.exists(path):
-            return True, []
-        try:
-            records = _load_history(path, strict=True)
-        except (json.JSONDecodeError, IOError, UnicodeDecodeError, ValueError) as exc:
-            return False, [f"belief history unreadable: {exc}"]
+            missing = True
+            records = []
+        else:
+            try:
+                records = _load_history(path, strict=True)
+            except (json.JSONDecodeError, IOError, UnicodeDecodeError, ValueError) as exc:
+                return False, [f"belief history unreadable: {exc}"]
 
     if type(records) is not list:
         return False, ["belief history must be a JSON array"]
 
+    require_chained = (
+        min_history_schema is not None
+        and min_history_schema >= HISTORY_SCHEMA_CHAINED
+    )
+    if require_chained:
+        if missing:
+            errors.append(
+                "belief history is missing and min_history_schema "
+                f"{min_history_schema} requires a chained history"
+            )
+        elif not records:
+            errors.append(
+                "belief history is empty and min_history_schema "
+                f"{min_history_schema} requires a chained history"
+            )
+
     if not records:
-        return True, []
+        return len(errors) == 0, errors
 
     expected_prev = None
     chain_started = False
@@ -420,6 +592,11 @@ def verify_history(history_file=None, tree=None, records=None):
 
         chained = record_is_chained(record)
         if not chained:
+            if require_chained:
+                errors.append(
+                    f"belief history record {i}: unchained record is below "
+                    f"min_history_schema {min_history_schema}"
+                )
             if chain_started:
                 errors.append(
                     f"belief history record {i}: unchained record after the "
@@ -428,6 +605,7 @@ def verify_history(history_file=None, tree=None, records=None):
             continue
 
         chain_started = True
+        errors.extend(_validate_chained_record(record, i))
         schema = record.get("history_schema")
         if schema != HISTORY_SCHEMA_CHAINED or type(schema) is not int:
             errors.append(

@@ -61,9 +61,16 @@ def back_sign_tree(tree_path):
                 if leaf.get("signed") is True and "root_at_signing" in leaf:
                     continue
                 assert_leaf_intact(leaf, branch_name)
+                hash_before = leaf.get("hash", "")
+                was_signed = bool(leaf.get("signed"))
                 leaf["signed"] = True
                 leaf["root_at_signing"] = root_at_signing
                 rehash_leaf(leaf, branch_name)
+                from belief_history import record_leaf_mutation
+                record_leaf_mutation(
+                    tree, leaf, "signed", was_signed, True,
+                    "back-sign leaves", hash_before,
+                )
     return count
 
 

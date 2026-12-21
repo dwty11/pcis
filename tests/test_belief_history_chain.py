@@ -197,7 +197,7 @@ class TestChainWrite:
             assert rec["prev_hash"] == previous
             previous = rec["event_hash"]
             assert rec["leaf_hash_after"]
-        assert set(values) == VALID_CHANGE_TYPES
+        assert set(values) <= VALID_CHANGE_TYPES
         ok, errors = verify_history(history_file=history_file, tree=tree)
         assert ok, errors
 

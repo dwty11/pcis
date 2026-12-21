@@ -532,8 +532,17 @@ def migrate_leaf_hashes(tree):
             if schema == HASH_SCHEMA_V2:
                 already += 1
                 continue
+            hash_before = leaf.get("hash", "")
             leaf["hash_schema"] = HASH_SCHEMA_V2
             leaf["hash"] = hash_leaf_v2(leaf, branch_name)
+            try:
+                from core.belief_history import record_leaf_mutation
+            except ImportError:
+                from belief_history import record_leaf_mutation
+            record_leaf_mutation(
+                tree, leaf, "migrated", HASH_SCHEMA_V1, HASH_SCHEMA_V2,
+                "migrate-hashes", hash_before,
+            )
             upgraded += 1
         branch["hash"] = compute_branch_hash(branch.get("leaves", []))
     tree["root_hash"] = compute_root_hash(tree)
@@ -1025,12 +1034,24 @@ def prune_leaf(tree, branch, leaf_id, hard=False, reason="manual"):
             # A stored hash that does not match is evidence. Removing the
             # leaf or rehashing it would erase that evidence.
             assert_leaf_intact(leaf, branch)
+            hash_before = leaf.get("hash", "")
+            was_pruned = bool(leaf.get("pruned"))
             if hard:
                 tree["branches"][branch]["leaves"] = [
                     l for l in leaves if l["id"] != leaf_id
                 ]
                 tree["branches"][branch]["hash"] = compute_branch_hash(
                     tree["branches"][branch]["leaves"]
+                )
+                try:
+                    from core.belief_history import record_change
+                except ImportError:
+                    from belief_history import record_change
+                record_change(
+                    leaf_id, "pruned", was_pruned, True,
+                    f"hard prune: {reason}", tree,
+                    leaf_hash_before=hash_before,
+                    leaf_hash_after="",
                 )
             else:
                 leaf["pruned"] = True
@@ -1043,6 +1064,14 @@ def prune_leaf(tree, branch, leaf_id, hard=False, reason="manual"):
                     tree["branches"][branch]["leaves"]
                 )
                 tree["root_hash"] = compute_root_hash(tree)
+                try:
+                    from core.belief_history import record_leaf_mutation
+                except ImportError:
+                    from belief_history import record_leaf_mutation
+                record_leaf_mutation(
+                    tree, leaf, "pruned", was_pruned, True,
+                    f"soft prune: {reason}", hash_before,
+                )
             return True
     return False
 

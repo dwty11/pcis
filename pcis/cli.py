@@ -292,7 +292,9 @@ def cmd_verify(args):
     An anchor does not prevent rollback to an older anchored tree. Synapse
     authentication is not part of this command. When a belief-history file
     is present, hash-chained transition records are verified too; a legacy
-    unchained history still passes.
+    unchained history still passes. --min-history-schema 2 requires chained
+    history. An external anchor covers the Merkle tree root and does not
+    independently witness belief-history.json.
     """
     _set_base_dir(args)
     from knowledge_tree import (
@@ -379,17 +381,34 @@ def cmd_verify(args):
     # as well as the Merkle tree.
     from belief_history import default_history_file, verify_history
     history_path = default_history_file()
-    if os.path.exists(history_path):
-        hist_ok, hist_errors = verify_history(history_file=history_path, tree=tree)
+    min_history_schema = getattr(args, "min_history_schema", None)
+    if min_history_schema is not None and (
+        type(min_history_schema) is not int or min_history_schema < 1
+    ):
+        print("Error: --min-history-schema must be a positive integer")
+        sys.exit(2)
+    if os.path.exists(history_path) or (
+        min_history_schema is not None and min_history_schema >= 2
+    ):
+        hist_ok, hist_errors = verify_history(
+            history_file=history_path,
+            tree=tree,
+            min_history_schema=min_history_schema,
+        )
         if not hist_ok:
             ok = False
             errors.extend(hist_errors)
     root = compute_root_hash(tree)
     anchored = expected is not None
+    history_anchor_note = (
+        "Note: the external anchor covers the Merkle tree root. "
+        "It does not independently witness data/belief-history.json."
+    )
 
     if ok:
         if anchored:
             print(f"✅ CLEAN — tree integrity verified against external anchor: {root[:24]}...")
+            print(history_anchor_note)
         else:
             print(f"✅ CLEAN — tree integrity verified: {root[:24]}...")
             print(_ANCHOR_NOTE)
@@ -397,7 +416,9 @@ def cmd_verify(args):
         print(f"🔴 TAMPERED — integrity check failed ({len(errors)} error(s)):")
         for err in errors:
             print(f"   - {err}")
-        if not anchored:
+        if anchored:
+            print(history_anchor_note)
+        else:
             print(_ANCHOR_NOTE)
         sys.exit(1)
 
@@ -1031,7 +1052,9 @@ def main():
             "authentication (verify_synapses, combined_root_hash) is not part of "
             "this command. When data/belief-history.json is present, hash-chained "
             "transition records are verified as well; a legacy unchained history "
-            "still passes."
+            "still passes. --min-history-schema 2 requires a present, non-empty, "
+            "fully chained history. An external anchor covers the Merkle tree "
+            "root and does not independently witness belief-history.json."
         ),
     )
     p.add_argument("--expect-root", metavar="HEX", help="64-hex root the recomputed tree root must match")
@@ -1059,6 +1082,16 @@ def main():
         "--require-anchor",
         action="store_true",
         help="Exit 2 unless --expect-root, --checkpoint, or --cert is given",
+    )
+    p.add_argument(
+        "--min-history-schema",
+        type=int,
+        metavar="N",
+        help=(
+            "Reject a missing, empty, or unchained belief history when N is 2 "
+            "or higher. Default verify still accepts a missing file and a "
+            "legacy unchained history"
+        ),
     )
 
     sub.add_parser(

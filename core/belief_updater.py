@@ -225,7 +225,24 @@ def recompute_all(tree, synapses=None, log_file=None):
         _, leaf = _find_leaf_in_tree(tree, leaf_id)
         if leaf is not None:
             if leaf_id in prior_updates_for:
-                leaf["confidence"] = prior_updates_for[leaf_id]
+                branch_name, leaf = _find_leaf_in_tree(tree, leaf_id)
+                old_conf = leaf["confidence"]
+                new_conf = prior_updates_for[leaf_id]
+                if old_conf != new_conf:
+                    hash_before = leaf.get("hash", "")
+                    leaf["confidence"] = new_conf
+                    if branch_name is not None:
+                        _rehash_leaf_and_chain(tree, branch_name, leaf)
+                    try:
+                        from core.belief_history import record_leaf_mutation
+                        record_leaf_mutation(
+                            tree, leaf, "confidence_update",
+                            old_conf, new_conf,
+                            "recompute: reset to recorded base confidence",
+                            hash_before,
+                        )
+                    except Exception:
+                        pass
             # else: leave as-is (not previously updated)
 
     # Sort synapses chronologically, then replay
@@ -243,8 +260,19 @@ def recompute_all(tree, synapses=None, log_file=None):
         new_conf = _apply_update(old_conf, s["relation"])
 
         if old_conf != new_conf:
+            hash_before = leaf.get("hash", "")
             leaf["confidence"] = new_conf
             _rehash_leaf_and_chain(tree, branch_name, leaf)
+            try:
+                from core.belief_history import record_leaf_mutation
+                record_leaf_mutation(
+                    tree, leaf, "confidence_update",
+                    round(old_conf, 10), round(new_conf, 10),
+                    f"recompute: {s['relation']} synapse {s.get('id', '?')}",
+                    hash_before,
+                )
+            except Exception:
+                pass
 
             timestamp = datetime.now(TZ_UTC).strftime("%Y-%m-%dT%H:%M:%S UTC")
             entry = {

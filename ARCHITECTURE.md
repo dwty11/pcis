@@ -114,7 +114,7 @@ Five proof functions:
 
 Also provides `add_knowledge` (with input validation), `prune_leaf`, `diff_trees`, and a CLI for `--add`, `--show`, `--prune`, `--diff`, `--export`, `--root`, `--proof`, `--verify-proof` (which requires `--root` or `--cert`). Tree persists as `data/tree.json`.
 
-**`core/belief_history.py`** — Append-only transition log at `data/belief-history.json`. New records use `history_schema` 2: SHA-256 `event_hash` over the canonical payload (the same sorted-key, no-whitespace form as `core/events.py`) and `prev_hash` linking to the previous chained record. `leaf_hash_before` / `leaf_hash_after` bind the transition to the leaf digest under schema 1 or 2. Records with no chain fields are legacy and still verify. `pcis verify` checks a present history file together with the tree.
+**`core/belief_history.py`** — Append-only transition log at `data/belief-history.json`. New records use `history_schema` 2: SHA-256 `event_hash` over the canonical payload (the same sorted-key, no-whitespace form as `core/events.py`) and `prev_hash` linking to the previous chained record. `leaf_hash_before` / `leaf_hash_after` bind the transition to the leaf digest under schema 1 or 2. Records with no chain fields are legacy and still verify. `pcis verify` checks a present history file together with the tree. `--min-history-schema 2` requires chained history. An external root anchor does not independently witness the history file.
 
 ---
 
