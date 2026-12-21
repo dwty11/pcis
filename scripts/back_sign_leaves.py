@@ -33,10 +33,12 @@ sys.path.insert(0, os.path.join(_ROOT, "core"))
 sys.path.insert(0, _ROOT)
 
 
-def back_sign_tree(tree_path):
+def back_sign_tree(tree_path, history_file=None):
     """Mark every leaf in the tree at tree_path with signed:True + root_at_signing.
 
     Uses tree_lock() for safe concurrent access. Returns the count of leaves marked.
+    History is written beside ``tree_path`` unless ``history_file`` is given, so
+    ``--tree`` does not depend on ``PCIS_BASE_DIR``.
     """
     from knowledge_tree import (
         assert_leaf_intact,
@@ -45,6 +47,11 @@ def back_sign_tree(tree_path):
         require_intact_tree,
         tree_lock,
     )
+
+    from belief_history import history_file_beside_tree, record_leaf_mutation
+
+    if history_file is None:
+        history_file = history_file_beside_tree(tree_path)
 
     count = 0
     with tree_lock(path=tree_path, strict_json=True) as tree:
@@ -66,10 +73,10 @@ def back_sign_tree(tree_path):
                 leaf["signed"] = True
                 leaf["root_at_signing"] = root_at_signing
                 rehash_leaf(leaf, branch_name)
-                from belief_history import record_leaf_mutation
                 record_leaf_mutation(
                     tree, leaf, "signed", was_signed, True,
                     "back-sign leaves", hash_before,
+                    history_file=history_file,
                 )
     return count
 

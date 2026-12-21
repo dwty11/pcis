@@ -96,6 +96,18 @@ def default_history_file():
     return os.path.join(base, "data", "belief-history.json")
 
 
+def history_file_beside_tree(tree_path):
+    """History file in the same directory as ``tree_path``.
+
+    ``back_sign_leaves.py --tree`` names the tree file directly and does not
+    set ``PCIS_BASE_DIR``. The history for that tree lives beside it.
+    """
+    return os.path.join(
+        os.path.dirname(os.path.abspath(tree_path)),
+        "belief-history.json",
+    )
+
+
 def _history_path(history_file=None):
     if history_file is not None:
         return history_file
@@ -335,6 +347,17 @@ def _is_finite_number(value):
     if type(value) is float and (math.isnan(value) or math.isinf(value)):
         return False
     return True
+
+
+# Decay records round(..., 6) and synapse updates record round(..., 10).
+_CONFIDENCE_CONTINUITY_TOLERANCE = 1e-6
+
+
+def _values_continue(previous, current):
+    """True when ``current`` continues ``previous`` across a recorded transition."""
+    if _is_finite_number(previous) and _is_finite_number(current):
+        return abs(float(previous) - float(current)) <= _CONFIDENCE_CONTINUITY_TOLERANCE
+    return previous == current
 
 
 def _validate_chained_record(record, index):
@@ -584,6 +607,7 @@ def verify_history(history_file=None, tree=None, records=None,
     expected_prev = None
     chain_started = False
     last_chained_for_leaf = {}
+    last_confidence_for_leaf = {}
 
     for i, record in enumerate(records):
         if type(record) is not dict:
@@ -660,6 +684,35 @@ def verify_history(history_file=None, tree=None, records=None,
                         f"belief history record {i}: leaf_hash_before does "
                         f"not match the previous transition for leaf {leaf_id}"
                     )
+                prev_field = _field_for_change(previous.get("change_type"))
+                this_field = _field_for_change(record.get("change_type"))
+                if (
+                    prev_field is not None
+                    and prev_field == this_field
+                    and record.get("old_value") is not None
+                    and not _values_continue(
+                        previous.get("new_value"), record.get("old_value")
+                    )
+                ):
+                    errors.append(
+                        f"belief history record {i}: old_value does not "
+                        f"continue the previous {this_field} for leaf {leaf_id}"
+                    )
+            this_field = _field_for_change(record.get("change_type"))
+            if (
+                this_field == "confidence"
+                and leaf_id in last_confidence_for_leaf
+                and record.get("old_value") is not None
+                and not _values_continue(
+                    last_confidence_for_leaf[leaf_id], record.get("old_value")
+                )
+            ):
+                errors.append(
+                    f"belief history record {i}: old_value does not "
+                    f"continue the previous confidence for leaf {leaf_id}"
+                )
+            if this_field == "confidence" and record.get("new_value") is not None:
+                last_confidence_for_leaf[leaf_id] = record.get("new_value")
             last_chained_for_leaf[leaf_id] = record
 
         for hash_field in ("leaf_hash_before", "leaf_hash_after"):
@@ -694,10 +747,28 @@ def verify_history(history_file=None, tree=None, records=None,
                 )
             field = _field_for_change(record.get("change_type"))
             if field is not None and field in leaf:
-                if leaf.get(field) != record.get("new_value"):
+                current_field = leaf.get(field)
+                recorded_new = record.get("new_value")
+                matched = (
+                    _values_continue(recorded_new, current_field)
+                    if field == "confidence"
+                    else current_field == recorded_new
+                )
+                if not matched:
                     errors.append(
                         f"leaf {leaf_id}: last transition new_value does not "
                         f"match the current {field}"
                     )
+            if (
+                leaf_id in last_confidence_for_leaf
+                and "confidence" in leaf
+                and not _values_continue(
+                    last_confidence_for_leaf[leaf_id], leaf.get("confidence")
+                )
+            ):
+                errors.append(
+                    f"leaf {leaf_id}: current confidence does not match the "
+                    "last recorded confidence"
+                )
 
     return len(errors) == 0, errors

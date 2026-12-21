@@ -8,7 +8,7 @@ Usage:
     pcis show [BRANCH]
     pcis search <query> [--top-k N] [--branch BRANCH]
     pcis root
-    pcis verify [--expect-root HEX] [--checkpoint PATH] [--cert PATH] [--min-hash-schema N] [--require-anchor]
+    pcis verify [--expect-root HEX] [--checkpoint PATH] [--cert PATH] [--min-hash-schema N] [--min-history-schema N] [--require-anchor]
     pcis migrate-hashes
     pcis proof <leaf_id>
     pcis assess <leaf_id>
@@ -383,9 +383,11 @@ def cmd_verify(args):
     history_path = default_history_file()
     min_history_schema = getattr(args, "min_history_schema", None)
     if min_history_schema is not None and (
-        type(min_history_schema) is not int or min_history_schema < 1
+        type(min_history_schema) is not int
+        or min_history_schema < 1
+        or min_history_schema > 2
     ):
-        print("Error: --min-history-schema must be a positive integer")
+        print("Error: --min-history-schema must be 1 or 2")
         sys.exit(2)
     if os.path.exists(history_path) or (
         min_history_schema is not None and min_history_schema >= 2
@@ -1088,9 +1090,9 @@ def main():
         type=int,
         metavar="N",
         help=(
-            "Reject a missing, empty, or unchained belief history when N is 2 "
-            "or higher. Default verify still accepts a missing file and a "
-            "legacy unchained history"
+            "Reject a missing, empty, or unchained belief history when N is 2. "
+            "Supported values are 1 and 2. Default verify still accepts a "
+            "missing file and a legacy unchained history"
         ),
     )
 

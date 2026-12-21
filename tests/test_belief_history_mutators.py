@@ -229,6 +229,7 @@ class TestMutatorsStayClean:
         path.write_text(json.dumps(tree, indent=2), encoding="utf-8")
         recompute_all(
             tree, synapses={"synapses": [synapse]}, log_file=log_file,
+            history_file=history_file,
         )
         path.write_text(json.dumps(tree, indent=2), encoding="utf-8")
         ok, errors = verify_history(history_file=history_file, tree=tree)
@@ -337,3 +338,77 @@ class TestStrictHistoryAndSchema:
         ), encoding="utf-8")
         ok, errors = verify_history(history_file=str(history))
         assert not ok
+
+    def test_min_history_schema_above_max_exits_2(self, tmp_path):
+        _write_pcis_tree(tmp_path, _v2_leaf())
+        rc, out, err = _run(["verify", "--min-history-schema", "3"], tmp_path)
+        assert rc == 2, out + err
+        assert "--min-history-schema must be 1 or 2" in out
+
+
+class TestHistoryPathAndContinuity:
+    def test_back_sign_without_base_dir_writes_beside_tree(self, tmp_path, monkeypatch):
+        repo_history = os.path.join(ROOT_DIR, "data", "belief-history.json")
+        repo_before = None
+        if os.path.exists(repo_history):
+            with open(repo_history, "rb") as handle:
+                repo_before = handle.read()
+
+        path, _tree = _write_pcis_tree(tmp_path, _v2_leaf())
+        _decay(tmp_path)
+        monkeypatch.delenv("PCIS_BASE_DIR", raising=False)
+        result = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(SCRIPTS_DIR, "back_sign_leaves.py"),
+                "--tree", str(path),
+            ],
+            capture_output=True, text=True,
+            cwd=ROOT_DIR,
+            env={key: value for key, value in os.environ.items() if key != "PCIS_BASE_DIR"},
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        beside = tmp_path / "data" / "belief-history.json"
+        assert beside.exists()
+        records = json.loads(beside.read_text(encoding="utf-8"))
+        assert records[-1]["change_type"] == "signed"
+        if repo_before is None:
+            assert not os.path.exists(repo_history)
+        else:
+            with open(repo_history, "rb") as handle:
+                assert handle.read() == repo_before
+        rc, out, err = _run(["verify"], tmp_path)
+        assert rc == 0, out + err
+        assert "CLEAN" in out
+
+    def test_v1_confidence_tamper_then_decay_stays_tampered(self, tmp_path):
+        path, tree = _write_pcis_tree(tmp_path, _v1_leaf(confidence=0.9))
+        _decay(tmp_path)
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        leaf = tree["branches"]["lessons"]["leaves"][0]
+        leaf["confidence"] = 0.11
+        path.write_text(json.dumps(tree, indent=2), encoding="utf-8")
+        rc, out, err = _run(["verify"], tmp_path)
+        assert rc == 1, out + err
+        assert "TAMPERED" in out
+
+        _decay(tmp_path)
+        rc, out, err = _run(["verify"], tmp_path)
+        assert rc == 1, out + err
+        assert "TAMPERED" in out
+        assert "old_value does not continue" in out or "confidence" in out
+
+    def test_v1_confidence_tamper_then_prune_stays_tampered(self, tmp_path):
+        path, tree = _write_pcis_tree(tmp_path, _v1_leaf(confidence=0.9))
+        _decay(tmp_path)
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        leaf = tree["branches"]["lessons"]["leaves"][0]
+        leaf_id = leaf["id"]
+        leaf["confidence"] = 0.11
+        path.write_text(json.dumps(tree, indent=2), encoding="utf-8")
+        rc, out, err = _run(["prune", "lessons", leaf_id], tmp_path)
+        assert rc == 0, out + err
+        rc, out, err = _run(["verify"], tmp_path)
+        assert rc == 1, out + err
+        assert "TAMPERED" in out
+        assert "confidence" in out

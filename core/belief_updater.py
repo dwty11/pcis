@@ -176,7 +176,7 @@ def update_from_synapse(synapse, tree, log_file=None, history_file=None):
     return entry
 
 
-def recompute_all(tree, synapses=None, log_file=None):
+def recompute_all(tree, synapses=None, log_file=None, history_file=None):
     """Recompute confidence for all leaves affected by synapses, from scratch.
 
     Resets each affected leaf to its *original base confidence* (before any
@@ -240,6 +240,7 @@ def recompute_all(tree, synapses=None, log_file=None):
                             old_conf, new_conf,
                             "recompute: reset to recorded base confidence",
                             hash_before,
+                            history_file=history_file,
                         )
                     except Exception:
                         pass
@@ -270,6 +271,7 @@ def recompute_all(tree, synapses=None, log_file=None):
                     round(old_conf, 10), round(new_conf, 10),
                     f"recompute: {s['relation']} synapse {s.get('id', '?')}",
                     hash_before,
+                    history_file=history_file,
                 )
             except Exception:
                 pass

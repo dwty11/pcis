@@ -13,7 +13,7 @@
 
 - A same-host anchor or signing key is not an independent witness. An anchor does not prevent rollback to an older anchored tree. Synapse authentication (`verify_synapses`, `combined_root_hash`) is unchanged and still unchecked.
 - **Compatibility:** PCIS 1.5.0 and earlier cannot verify `hash_schema: 2` trees. Those readers recompute only `hash_leaf` (branch, timestamp, content) and report a schema-2 tree as tampered.
-- Belief-history records written before chaining have no `prev_hash` or `event_hash`. They remain readable. A later chained record starts a new chain (`prev_hash` null) after that legacy prefix. An external `--expect-root`, `--checkpoint`, or `--cert` covers the Merkle tree root and does not independently witness `belief-history.json`. Direct adds and gardener counter leaves create new leaves and do not rewrite an existing leaf's history.
+- Belief-history records written before chaining have no `prev_hash` or `event_hash`. They remain readable. A later chained record starts a new chain (`prev_hash` null) after that legacy prefix. An external `--expect-root`, `--checkpoint`, or `--cert` covers the Merkle tree root and does not independently witness `belief-history.json`. Direct adds and gardener counter leaves create new leaves and do not rewrite an existing leaf's history. `verify_history` checks that a later confidence `old_value` continues the previous recorded confidence, including after a schema-1 confidence edit. `back_sign_leaves.py --tree` writes history beside the named tree file.
 
 ## v1.5.0 (2026-10-07)
 

@@ -910,7 +910,10 @@ def api_belief_recompute():
         synapses = load_synapses(syn_path) if os.path.exists(syn_path) else load_synapses()
 
         log_file = os.path.join(DEMO_DIR, "demo_belief_updates.json")
-        result = recompute_all(tree, synapses=synapses, log_file=log_file)
+        history_file = os.path.join(DEMO_DIR, "demo_belief_history.json")
+        result = recompute_all(
+            tree, synapses=synapses, log_file=log_file, history_file=history_file,
+        )
 
         # Save updated tree
         tree["last_updated"] = datetime.now(TZ_UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
