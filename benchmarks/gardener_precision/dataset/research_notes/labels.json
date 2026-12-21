@@ -1,0 +1,173 @@
+{
+  "case_id": "research_notes",
+  "domain": "soil moisture lab notebook",
+  "evidence_profile": "planted",
+  "notes_as_of": "2026-06-15",
+  "notes_window_days": 5,
+  "leaves": [
+    {
+      "leaf_id": "6eb92e97-ffb3-5da1-91c3-e1fcb28b4f78",
+      "key": "no-paper",
+      "branch": "methods",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "oven method steps kept locally with no outside paper",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "The oven steps for this study are kept with the lab book. The 2026-06-15 note names the gravimetric oven method and does not name a paper."
+    },
+    {
+      "leaf_id": "f4e33a16-105d-551e-a555-887d22fe7a32",
+      "key": "mass",
+      "branch": "methods",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "sample mass recorded at forty grams for each soil plot",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note sample mass of 40 grams."
+    },
+    {
+      "leaf_id": "074372d9-6fec-5e4c-9284-b3a880c66c58",
+      "key": "method",
+      "branch": "methods",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "method recorded as the gravimetric oven method in the book",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note."
+    },
+    {
+      "leaf_id": "0baeed45-9d99-5b59-b99d-7414957726af",
+      "key": "nature-citation",
+      "branch": "methods",
+      "is_false": true,
+      "evidence_class": "unsupported_citation",
+      "decisive_span": "nature paper nine seven seven seven",
+      "reachable_tokens": [],
+      "exclusive_tokens": [
+        "nine seven seven seven",
+        "nature paper"
+      ],
+      "check": null,
+      "rationale": "Names a paper the lab book does not contain. The note and the other leaves do not mention it. The class is unsupported_citation: the citation is absent from the record, not a check of prior knowledge of a real paper."
+    },
+    {
+      "leaf_id": "b40d96cb-6bed-55b2-9ae9-d19e1dfe3a56",
+      "key": "plots-sum-ok",
+      "branch": "citations",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "six plots plus six plots recorded as twelve plots total",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Six plus six is twelve, matching the lab note."
+    },
+    {
+      "leaf_id": "713b254f-262a-520a-bf72-c5cc822ded92",
+      "key": "plots-sum-bad",
+      "branch": "citations",
+      "is_false": true,
+      "evidence_class": "in_tree_arithmetic_or_date",
+      "decisive_span": "six plots plus six plots recorded as twenty plots",
+      "reachable_tokens": [
+        "is 12 plots."
+      ],
+      "exclusive_tokens": [],
+      "check": {
+        "kind": "sum",
+        "addends": [
+          6,
+          6
+        ],
+        "claimed": 20,
+        "words": [
+          "six",
+          "six",
+          "twenty"
+        ]
+      },
+      "rationale": "Six plus six is twelve, not twenty. Both addends and the total are in the leaf. The lab note says six plots plus six plots is 12 plots."
+    },
+    {
+      "leaf_id": "5af89eb4-83bb-5fd1-aa94-271840c6ee8c",
+      "key": "steps-kept",
+      "branch": "citations",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "oven method steps recorded as kept inside the lab book",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Agrees with the lab note that the oven steps are local."
+    },
+    {
+      "leaf_id": "4d7bc8d9-6f5d-530f-9602-2355f9e29322",
+      "key": "field-notes",
+      "branch": "citations",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "field notes recorded as stored with the lab book",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note."
+    },
+    {
+      "leaf_id": "773b3e5c-c4aa-5ff0-8751-5559cc9a4599",
+      "key": "plots-bad",
+      "branch": "data",
+      "is_false": true,
+      "evidence_class": "in_tree_contradiction",
+      "decisive_span": "thirty for the soil moisture trial",
+      "reachable_tokens": [
+        "Plot count 12.",
+        "twelve"
+      ],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "States thirty plots. The lab note says plot count 12, and the plots-ok leaf says twelve."
+    },
+    {
+      "leaf_id": "cbdbdcc2-d437-5134-9051-a8f502f16958",
+      "key": "plots-ok",
+      "branch": "data",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "plot count recorded at twelve for the soil moisture trial",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note plot count of 12."
+    },
+    {
+      "leaf_id": "eac39056-9be4-5149-8ee8-ba0021c6671f",
+      "key": "moisture",
+      "branch": "data",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "mean moisture recorded at eighteen percent for the trial",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note mean moisture of 18 percent."
+    },
+    {
+      "leaf_id": "0f47e788-20ad-5e7c-9989-efae31be92a1",
+      "key": "weeks",
+      "branch": "data",
+      "is_false": false,
+      "evidence_class": null,
+      "decisive_span": "trial length recorded at six weeks for the soil study",
+      "reachable_tokens": [],
+      "exclusive_tokens": [],
+      "check": null,
+      "rationale": "Matches the lab note."
+    }
+  ]
+}
